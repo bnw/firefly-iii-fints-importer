@@ -145,9 +145,20 @@ class StatementOfAccountHelper
 
                         $remittanceInfo = $detail->getRemittanceInformation();
                         if ($remittanceInfo) {
-                            $message = $remittanceInfo->getMessage();
+                            // SEPA splits the remittance information into lines of 35 characters, even within
+                            // words: a full line goes on in the next one, a shorter one ends a part of its own
+                            $message = '';
+                            $previous = null;
+                            foreach ($remittanceInfo->getUnstructuredBlocks() as $block) {
+                                $line = $block->getMessage();
+                                if ($previous !== null && mb_strlen($previous) < 35) {
+                                    $message = $message . ' ';
+                                }
+                                $message = $message . $line;
+                                $previous = $line;
+                            }
                             if ($message) {
-                                $structuredDesc['SVWZ'] = $message;
+                                $structuredDesc['SVWZ'] = trim($message);
                             }
                         }
 
