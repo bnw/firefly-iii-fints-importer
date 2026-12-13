@@ -269,4 +269,31 @@ final class TransactionsToFireflySenderTest extends TestCase
         restore_error_handler();
     }
 
+    public function test_liability_only_gets_withdrawals_and_deposits()
+    {
+        $cases = [
+            [Transaction::CD_CREDIT, 'deposit', 'destination_id', 'source_name'],
+            [Transaction::CD_DEBIT, 'withdrawal', 'source_id', 'destination_name'],
+        ];
+        foreach ($cases as [$creditDebit, $type, $liability_key, $counterparty_key]) {
+            $transaction = new Transaction;
+            // the IBAN of an own asset account must not turn this into a transfer
+            $transaction->setAccountNumber($this->transfer_iban);
+            $transaction->setCreditDebit($creditDebit);
+            $transaction->setValutaDate(new DateTime('2020-06-01'));
+            $transaction->setAmount(3.14);
+            $transaction->setName('counterparty');
+            $transaction->setStructuredDescription(array('SVWZ' => 'description'));
+
+            $data = TransactionsToFireflySender::transform_transaction_to_firefly_request_body(
+                $transaction, 159, $this->firefly_accounts, '', '', true
+            )['transactions'][0];
+
+            $this->assertEquals($type, $data['type']);
+            $this->assertEquals(159, $data[$liability_key]);
+            $this->assertEquals('counterparty', $data[$counterparty_key]);
+            $this->assertArrayNotHasKey('source_iban', $data);
+            $this->assertArrayNotHasKey('destination_iban', $data);
+        }
+    }
 }

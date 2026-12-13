@@ -34,6 +34,20 @@ class TransactionsToFireflySender
         $firefly_accounts_request = new GetAccountsRequest($this->firefly_url, $this->firefly_access_token);
         $firefly_accounts_request->setType(GetAccountsRequest::ASSET);
         $this->firefly_accounts = $firefly_accounts_request->get();
+
+        $liabilities_request = new GetAccountsRequest($this->firefly_url, $this->firefly_access_token);
+        $liabilities_request->setType('liabilities');
+        $liabilities = $liabilities_request->get();
+
+        $this->is_liability = false;
+        $liabilities->rewind();
+        for ($acc = $liabilities->current(); $liabilities->valid(); $acc = $liabilities->current()) {
+            if ($acc->id == $this->firefly_account_id) {
+                $this->is_liability = true;
+                break;
+            }
+            $liabilities->next();
+        }
     }
 
     public static function get_iban(Transaction $transaction)
@@ -50,7 +64,8 @@ class TransactionsToFireflySender
         Transaction $transaction,
         int $firefly_account_id,
         GetAccountsResponse $firefly_accounts,
-        string $regex_match, string $regex_replace
+        string $regex_match, string $regex_replace,
+        bool $is_liability = false
     )
     {
         $debitOrCredit = $transaction->getCreditDebit();
@@ -58,17 +73,23 @@ class TransactionsToFireflySender
         $source        = array('id' => $firefly_account_id);
         $destination   = array('iban' => self::get_iban($transaction), 'name' => $transaction->getName());
 
+        // Liabilities only get withdrawals and deposits. The counterparty IBAN is left out, because
+        // Firefly III rejects the booking if that IBAN belongs to one of your own accounts.
+        if ($is_liability) {
+            unset($destination['iban']);
+        }
+
         Logger::trace("Transfer detection - counterparty IBAN: " . ($destination['iban'] ?? 'null') . ", name: " . ($destination['name'] ?? 'null') . ", source account ID: $firefly_account_id");
 
         $firefly_accounts->rewind();
         for ($acc = $firefly_accounts->current(); $firefly_accounts->valid(); $acc = $firefly_accounts->current()) {
             // Match counterparty IBAN, but exclude the source account to avoid source=destination
-            if ($destination['iban'] !== null && $acc->iban == $destination['iban'] && $acc->id != $firefly_account_id) {
+            if (!$is_liability && $destination['iban'] !== null && $acc->iban == $destination['iban'] && $acc->id != $firefly_account_id) {
                 break;
             }
             $firefly_accounts->next();
         }
-        if ($firefly_accounts->valid()) {
+        if (!$is_liability && $firefly_accounts->valid()) {
             Logger::trace("Transfer detected: matched account {$acc->name} (ID: {$acc->id}) with IBAN {$acc->iban}");
             $destination = array('id' => $acc->id);
             $type = TransactionType::TRANSFER;
@@ -142,7 +163,7 @@ class TransactionsToFireflySender
             $request = new PostTransactionRequest($this->firefly_url, $this->firefly_access_token);
 
             $request->setBody(
-                self::transform_transaction_to_firefly_request_body($transaction, $this->firefly_account_id, $this->firefly_accounts, $this->regex_match, $this->regex_replace)
+                self::transform_transaction_to_firefly_request_body($transaction, $this->firefly_account_id, $this->firefly_accounts, $this->regex_match, $this->regex_replace, $this->is_liability)
             );
 
             $response = $request->post();
@@ -165,6 +186,7 @@ class TransactionsToFireflySender
     private $firefly_access_token;
     private $firefly_account_id;
     private $firefly_accounts;
+    private $is_liability;
     private $regex_match;
     private $regex_replace;
 }
