@@ -35,10 +35,18 @@ function ChooseAccount()
         /** @var \Fhp\Action\GetSEPAAccounts $get_sepa_accounts_action */
         $get_sepa_accounts_action = $list_accounts_handler->get_finished_action();
         $bank_accounts            = $get_sepa_accounts_action->getAccounts();
-        $firefly_accounts_request = new GetAccountsRequest($session->get('firefly_url'), $session->get('firefly_access_token'));
-        $firefly_accounts_request->setType(GetAccountsRequest::ASSET);
-        /** @var \GrumpyDictator\FFIIIApiSupport\Response\GetAccountsResponse $firefly_accounts */
-        $firefly_accounts = $firefly_accounts_request->get();
+        $firefly_accounts = [];
+        foreach ([GetAccountsRequest::ASSET, 'liabilities'] as $account_type) {
+            $firefly_accounts_request = new GetAccountsRequest($session->get('firefly_url'), $session->get('firefly_access_token'));
+            $firefly_accounts_request->setType($account_type);
+            /** @var \GrumpyDictator\FFIIIApiSupport\Response\GetAccountsResponse $response */
+            $response = $firefly_accounts_request->get();
+            $response->rewind();
+            for ($acc = $response->current(); $response->valid(); $acc = $response->current()) {
+                $firefly_accounts[] = $acc;
+                $response->next();
+            }
+        }
 
         $requested_bank_index = -1;
         $requested_bank_iban = $session->get('bank_account_iban');
@@ -58,18 +66,11 @@ function ChooseAccount()
             }
         }
         if (!is_null($requested_firefly_id)) {
-            $firefly_accounts->rewind();
-            for ($acc = $firefly_accounts->current(); $firefly_accounts->valid(); $acc = $firefly_accounts->current()) {
-                if ($acc->id == $requested_firefly_id) {
-                    break;
-                }
-                $firefly_accounts->next();
-            }
-            if (!$firefly_accounts->valid()) {
+            $matches = array_filter($firefly_accounts, fn($acc) => $acc->id == $requested_firefly_id);
+            if (empty($matches)) {
                 $error = $error . 'Could not find the Firefly ID "' . $requested_firefly_id . '" in your Firefly III account.' . "\n";
                 $error = $error . 'Please review your configuration.' . "\n";
             }
-            $firefly_accounts->rewind();
         }
 
         $default_from_date = new \DateTime('now - 1 month');
