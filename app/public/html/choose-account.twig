@@ -35,7 +35,7 @@
                     <select name="firefly_account">
                         {% for acc in firefly_accounts %}
                             <option value="{{ acc.id }}" {% if firefly_account_id is not null and acc.id|default(null) == firefly_account_id %}selected{% endif %}>
-                                {{ acc.attributes.name }}{% if acc.attributes.iban %} · {{ acc.attributes.iban }}{% endif %}
+                                {{ acc.name|default('') }}{% if acc.iban %} · {{ acc.iban }}{% endif %}
                             </option>
                         {% endfor %}
                     </select>
