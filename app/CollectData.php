@@ -31,6 +31,29 @@ function CollectData()
             }
         }
 
+        // Persist these settings to disk so the next import pre-fills them
+        // (the session is cleared between runs, the JSON file is not).
+        try {
+            $last_used = new \App\Configuration();
+            foreach ([
+                'bank_username', 'bank_password', 'bank_url', 'bank_code',
+                'bank_2fa', 'firefly_url', 'firefly_access_token',
+                'description_regex_match', 'description_regex_replace',
+                'bank_2fa_device',
+            ] as $key) {
+                $last_used->$key = $request->request->get($key, '');
+            }
+            $last_used->skip_transaction_review = $request->request->get('skip_transaction_review') === '1';
+            $last_used->force_mt940 = $request->request->get('force_mt940') === '1';
+            $last_used->bank_account_iban = null;
+            $last_used->firefly_account_id = null;
+            $last_used->choose_account_from = null;
+            $last_used->choose_account_to = null;
+            \App\ConfigurationFactory::save_last_used($last_used);
+        } catch (\Throwable $e) {
+            Logger::warning("Could not persist last-used configuration: " . $e->getMessage());
+        }
+
         $fin_ts = FinTsFactory::create_from_session($session);
         $tan_mode = FinTsFactory::get_tan_mode($fin_ts, $session);
 

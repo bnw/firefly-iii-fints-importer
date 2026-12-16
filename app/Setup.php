@@ -55,10 +55,19 @@ function Setup()
         }
     }
 
+    // Pre-fill the "new configuration" form with the last-used settings so
+    // they survive across imports (CollectData saves them each run).
+    $last_used_json = null;
+    $last_used_path = __DIR__ . '/../../data/configurations/last-used.json';
+    if (file_exists($last_used_path)) {
+        $last_used_json = json_decode(file_get_contents($last_used_path), true);
+    }
+
     echo $twig->render(
         'setup.twig',
         array(
             'files' => $files,
+            'last_used' => (object)($last_used_json ?: []),
             'step_group' => 0
         )
     );

@@ -52,12 +52,49 @@ class ConfigurationFactory
             $configuration->bank_account_iban = NULL;
             $configuration->firefly_account_id = NULL;
             $configuration->choose_account_from = NULL;
-            $configuration->choose_account_to = NULL;
+            $configuration->choose_account_to   = NULL;
         }
         $configuration->description_regex_match   = $contentArray["description_regex_match"];
         $configuration->description_regex_replace = $contentArray["description_regex_replace"];
         $configuration->force_mt940               = filter_var($contentArray["force_mt940"] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         return $configuration;
+    }
+
+    /**
+     * Persist a Configuration to a JSON file so it survives session invalidation.
+     * The "last used" settings are written to data/configurations/last-used.json,
+     * which the setup screen pre-fills on the next import.
+     */
+    static function save_last_used(Configuration $configuration): void
+    {
+        $dir = __DIR__ . '/../../data/configurations';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        $data = [
+            'bank_username'           => (string)($configuration->bank_username ?? ''),
+            'bank_password'           => (string)($configuration->bank_password ?? ''),
+            'bank_url'                => (string)($configuration->bank_url ?? ''),
+            'bank_code'               => (string)($configuration->bank_code ?? ''),
+            'bank_2fa'                => (string)($configuration->bank_2fa ?? ''),
+            'bank_2fa_device'         => (string)($configuration->bank_2fa_device ?? ''),
+            'bank_fints_persistence'  => $configuration->bank_fints_persistence
+                ? base64_encode($configuration->bank_fints_persistence) : '',
+            'firefly_url'             => (string)($configuration->firefly_url ?? ''),
+            'firefly_access_token'    => (string)($configuration->firefly_access_token ?? ''),
+            'skip_transaction_review' => (bool)$configuration->skip_transaction_review,
+            'force_mt940'             => (bool)$configuration->force_mt940,
+            'description_regex_match'   => (string)($configuration->description_regex_match ?? ''),
+            'description_regex_replace' => (string)($configuration->description_regex_replace ?? ''),
+            'choose_account_automation' => [
+                'bank_account_iban' => (string)($configuration->bank_account_iban ?? ''),
+                'firefly_account_id' => (string)($configuration->firefly_account_id ?? ''),
+                'from' => $configuration->choose_account_from,
+                'to'   => $configuration->choose_account_to,
+            ],
+        ];
+        file_put_contents($dir . '/last-used.json',
+            json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
     }
 }

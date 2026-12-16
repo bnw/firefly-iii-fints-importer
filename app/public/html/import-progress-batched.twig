@@ -18,15 +18,20 @@
                 <div class="small muted mt-1 text-mono">{{ num_transactions_processed }} / {{ total_num_transactions }} processed</div>
             </div>
 
-            <form name="next-form" action="." method="post" id="continueForm" data-auto={{ (num_transactions_processed >= total_num_transactions) ? '0' : '1' }}>
+            <form name="next-form" action="." method="post" id="continueForm" data-auto={{ '1' }}>
                 <input type="hidden" name="step" value="{{ next_step }}">
+                {% set is_done = num_transactions_processed >= total_num_transactions %}
                 <div class="row2 mt-1">
-                    <a href="." class="btn btn-ghost btn-block">Pause &amp; stay here</a>
-                    <button type="submit" class="btn btn-primary btn-block">Continue →</button>
+                    {% if is_done %}
+                        <span class="faint small center">All batches sent — finishing up…</span>
+                    {% else %}
+                        <a href="." class="btn btn-ghost btn-block">Pause &amp; stay here</a>
+                        <button type="submit" class="btn btn-primary btn-block">Continue →</button>
+                    {% endif %}
                 </div>
             </form>
 
-            <p class="small faint mt-2 center">The import continues automatically in 4&nbsp;s — or click “Continue”.</p>
+            <p class="small faint mt-2 center">{% if num_transactions_processed < total_num_transactions %}The import continues automatically in 4&nbsp;s — or click “Continue”.{% else %}Redirecting to the summary shortly…{% endif %}</p>
         </div>
     </div>
 {% endblock %}
@@ -36,8 +41,11 @@
 (function () {
     const form = document.getElementById('continueForm');
     if (!form) return;
-    if (form.dataset.auto === '1') {
-        setTimeout(() => form.submit(), 4000);
+    const auto = form.dataset.auto === '1';
+    const isDone = form.querySelector('.faint') && form.querySelector('.faint').textContent.includes('finishing up');
+    if (auto) {
+        // 4s while batches remain; finish up faster when all are sent.
+        setTimeout(() => form.submit(), isDone ? 1500 : 4000);
     }
 })();
 </script>
