@@ -122,11 +122,21 @@ function GetImportData()
                 Logger::info("No transactions found for date range: {$date_from} to {$date_to}");
             }
 
-            // Compute credit/debit totals in PHP (Twig's reduce is unreliable with floats)
+            // Compute credit/debit totals and sorted order in PHP (Twig's reduce/sort on
+            // objects with nullables is unreliable). Pass plain values to the template.
             $total_credit = 0.0;
             $total_debit = 0.0;
+            $sorted_transactions = $transactions;
+            usort($sorted_transactions, function ($a, $b) {
+                $da = $a->getValutaDate();
+                $db = $b->getValutaDate();
+                if ($da === null && $db === null) return 0;
+                if ($da === null) return 1;   // null dates sort last
+                if ($db === null) return -1;
+                return $db <=> $da;             // newest first
+            });
             foreach ($transactions as $tx) {
-                $amt = $tx->getAmount() ?? 0;
+                $amt = $tx->getAmount() ?? 0.0;
                 if ($tx->getCreditDebit() === $tx::CD_CREDIT) {
                     $total_credit += $amt;
                 } else {
@@ -151,7 +161,7 @@ function GetImportData()
             echo $twig->render(
                 'show-transactions.twig',
                 array(
-                    'transactions' => $transactions,
+                    'transactions' => $sorted_transactions,
                     'total_credit' => $total_credit,
                     'total_debit' => $total_debit,
                     'next_step' => $next_step,

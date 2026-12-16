@@ -20,12 +20,12 @@
                     {% for m in import_messages %}
                         <div class="tx mb-1">
                             <span class="amt {{ m.transaction.getCreditDebit() == m.transaction.CD_DEBIT ? 'debit' : 'credit' }} text-mono">
-                                {{ m.transaction.getAmount()|number_format(2) }}
+                                {{ m.transaction.getAmount()|default(0)|number_format(2) }}
                             </span>
                             <div class="meta">
-                                <div class="name">{{ m.transaction.getName() }} · {{ m.transaction.getValutaDate() ? m.transaction.getValutaDate()|date('Y-m-d') : '' }}</div>
+                                <div class="name">{{ m.transaction.getName()|default('') }} · {{ m.transaction.getValutaDate() ? m.transaction.getValutaDate()|date('Y-m-d') : '' }}</div>
                                 <div class="desc">
-                                    {% for err in m.messages %}{{ loop.first ? '' : ' · ' }}{{ err }}{% endfor %}
+                                    {% for err in m.messages|default([]) %}{{ loop.first ? '' : ' · ' }}{{ err }}{% endfor %}
                                 </div>
                             </div>
                         </div>

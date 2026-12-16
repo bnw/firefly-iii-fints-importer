@@ -3,7 +3,6 @@
 {% block title %}Review transactions{% endblock %}
 
 {% block content %}
-    {% set sorted = transactions|sort((a, b) => b.getValutaDate() <=> a.getValutaDate()) %}
     {% set credits = transactions|filter(t => t.getCreditDebit() == t.CD_CREDIT) %}
 
     <div class="card">
@@ -34,15 +33,15 @@
                 </div>
 
                 <div style="max-height: 380px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem;">
-                    {% for t in sorted %}
+                    {% for t in transactions %}
                         {% set is_credit = t.getCreditDebit() == t.CD_CREDIT %}
                         <div class="tx">
                             <span class="amt {{ is_credit ? 'credit' : 'debit' }}">
                                 {{ is_credit ? '+' : '−' }}{{ t.getAmount()|number_format(2) }}
                             </span>
                             <div class="meta">
-                                <div class="name">{{ t.getName() }}</div>
-                                <div class="desc">{{ t.getMainDescription() }}{% if t.getDescription1() %} · {{ t.getDescription1() }}{% endif %}</div>
+                                <div class="name">{{ t.getName()|default('') }}</div>
+                                <div class="desc">{{ t.getMainDescription()|default('') }}{% if t.getDescription1()|default('') %} · {{ t.getDescription1() }}{% endif %}</div>
                             </div>
                             <span class="date">{{ t.getValutaDate() ? t.getValutaDate()|date('Y-m-d') : '' }}</span>
                         </div>
