@@ -16,8 +16,10 @@ FROM php:8.4-apache
 # mbstring / bcmath / intl are NOT prebuilt — docker-php-ext-install falls
 # back to pecl, which compiles from source and therefore needs a C toolchain
 # (gcc, make) plus the lib* dev packages that provide the headers.
-# libicu-dev is required for intl. Without these the pecl build step fails
-# with "pecl package 'mbstring' requires php-pear and phpize" and exits 1.
+# libicu-dev is required for intl. libonig-dev + pkg-config are required too:
+# the intl pecl build auto-detects the Oniguruma regex library via pkg-config,
+# and without them it dies at configure with "ONIG_CFLAGS / ONIG_LIBS" errors.
+# Without these the pecl build step fails and exits 1.
 #
 # apt-get runs twice + --fix-missing: a transient mirror hiccup ("Hash Sum
 # mismatch") on a single .deb is a real thing with Debian mirrors, and the
@@ -28,12 +30,12 @@ FROM php:8.4-apache
 # (e.g. a backslash eaten by an editor) is isolated to a single line instead
 # of cascading through the whole RUN.
 RUN (apt-get update && apt-get install -y --no-install-recommends --fix-missing \
-        curl gcc g++ make autoconf \
-        libicu-dev libcurl4-openssl-dev libzip-dev libxml2-dev zlib1g-dev \
+        curl gcc g++ make autoconf pkg-config \
+        libicu-dev libonig-dev libcurl4-openssl-dev libzip-dev libxml2-dev zlib1g-dev \
         unzip \
     ) || (apt-get update && apt-get install -y --no-install-recommends --fix-missing \
-        curl gcc g++ make autoconf \
-        libicu-dev libcurl4-openssl-dev libzip-dev libxml2-dev zlib1g-dev \
+        curl gcc g++ make autoconf pkg-config \
+        libicu-dev libonig-dev libcurl4-openssl-dev libzip-dev libxml2-dev zlib1g-dev \
         unzip \
     )
 RUN docker-php-ext-install -j"$(nproc)" \
