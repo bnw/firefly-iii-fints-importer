@@ -141,7 +141,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
-use Symfony\Component\HttpFoundation\Session\Storage\Handler\StrictSessionHandler;
+use Symfony\Component\HttpFoundation\Session\Storage\NativeSessionStorageFactory;
 
 $loader = new \Twig\Loader\FilesystemLoader(__DIR__ . '/../app/public/html');
 $twig = new \Twig\Environment($loader, [
@@ -180,9 +180,13 @@ $twig->addFunction(new \Twig\TwigFunction('step_class', function (string $group)
 
 $request = Request::createFromGlobals();
 
-// Use strict session handling (native PHP session storage, no custom save
-// handler objects that trigger PHP 8.5/8.6 create_sid() deprecations).
-$session = new Session(new StrictSessionHandler());
+// Create the Symfony session object the step functions rely on, backed by a
+// NativeSessionStorageFactory (the clean, non-deprecated path on PHP 8.4+).
+// NativeSessionStorage internally wraps the save handler in a
+// SessionHandlerProxy + StrictSessionHandler, so no create_sid()/validateId()
+// deprecation notices are emitted.
+$sessionStorage = (new NativeSessionStorageFactory())->createStorage($request);
+$session = new Session($sessionStorage);
 $session->start();
 
 $current_step = new Step($request->request->get('step', Step::STEP0_SETUP));
