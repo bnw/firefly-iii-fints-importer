@@ -1,8 +1,36 @@
-version: '3'
-services: 
+# Firefly III FinTS Importer
+#
+# Production setup: builds the modernized image (PHP 8.5) and mounts your
+# configuration directory so saved configs survive container recreations.
+#
+#   docker compose up -d --build
+#   → http://localhost:8080
+#
+# Optional: copy .env.example to .env to tweak logging without editing this file.
+
+services:
     app:
-        image: benkl/firefly-iii-fints-importer
+        build:
+            context: .
+            dockerfile: Dockerfile
+        image: firefly-fints-importer:latest
+        container_name: firefly-fints-importer
+        restart: unless-stopped
+        ports:
+            - "8080:80"
         volumes:
-            - ./data/configurations:/app/configurations
-        ports: 
-            - 8080:8080
+            # Your FinTS/Firefly configurations (JSON files) — persistent.
+            - ./data/configurations:/opt/fints/firefly-iii-fints-importer/data/configurations
+        environment:
+            # error | warn | info | debug | trace
+            - LOG_LEVEL=${LOG_LEVEL:-info}
+            # Set to 1 to render Twig templates with debug output.
+            - APP_DEBUG=${APP_DEBUG:-0}
+            # PHP uses this for sessions + Twig cache inside the container.
+            - TZ=${TZ:-Europe/Berlin}
+        healthcheck:
+            test: ["CMD", "curl", "-fs", "http://localhost/health"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 15s

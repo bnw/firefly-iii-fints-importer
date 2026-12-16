@@ -1,143 +1,105 @@
-# Firefly III FinTS Importer - Modernized Frontend
+# Firefly III FinTS Importer
 
-## Overview
+Import bank transactions from FinTS/HBCI banks into [Firefly III](https://firefly-iii.org).
 
-This project is a PHP-based financial data importer for Firefly III that has been modernized with a Bootstrap 5 frontend. The application allows users to:
-- Configure bank accounts and TAN devices
-- Collect transaction data from banks
-- Import transactions to Firefly III
-- Review and manage imported transactions
+Modernized fork of [bnw/firefly-iii-fints-importer](https://github.com/bnw/firefly-iii-fints-importer)
+with a dark UI, PHP 8.5+ compatibility (no more `create_sid()`/`curl_close()` deprecation
+warnings), and a modern dependency stack.
 
-## Project Structure
+## What's modernized
 
-```
-firefly-iii-fints-importer/
-├── app/
-│   └── public/
-│       └── html/
-│           ├── base.twig              # Main base template (Bootstrap 5)
-│           ├── setup.twig             # Configuration form
-│           ├── collecting-data.twig    # Data collection view
-│           ├── choose-account.twig     # Account selection
-│           ├── choose-2fa-device.twig  # TAN device selection
-│           ├── import-progress-batched.twig  # Progress tracking
-│           ├── show-transactions.twig  # Transaction review
-│           └── done.twig              # Success page
-├── package.json                       # Modern dev workflow
-└── README.md                          # This file
-```
+| Area | Change |
+|---|---|
+| **PHP** | 8.5-compatible runtime; `StrictSessionHandler` avoids the `create_sid()` deprecation chain |
+| **Dependencies** | `nemiah/php-fints ^4.2.0` (fixes `curl_close()`), `symfony/http-foundation ^8.1`, PHP `>=8.3` |
+| **UI** | Complete dark theme rewrite of all Twig templates (cards, step indicator, transaction rows, alerts) |
+| **Templates** | Fixed calls to non-existent `getDate()`/`getApplicantName()`, undefined vars, broken WebSocket progress |
+| **Config editor** | JSON editor with real-time validation, pretty-print on save, path-traversal guards |
+| **Docker** | PHP 8.5 + Apache, healthcheck on `/health`, composer layer caching |
 
-## Modernization Summary
-
-### Key Upgrades
-
-1. **Framework**: Bootstrap 4 → Bootstrap 5
-2. **CSS**: Added custom gradient themes and modern styling
-3. **JavaScript**: Added real-time progress tracking, WebSocket support, and form state management
-4. **Template Engine**: Cleaned up Twig templates with consistent structure
-5. **Development Tooling**: Added Vite-based build system with ESLint/Prettier
-
-## Development Workflow
-
-### Prerequisites
-
-- Node.js (v18+) - for frontend development
-- npm or yarn - for package management
-- Python (v3.10+) - for backend (already present)
-
-### Installation
+## Quick start
 
 ```bash
-cd /workspace/firefly-iii-fints-importer
-npm install
+# 1. Clone
+git clone https://github.com/hermesagentemails/firefly-iii-fints-importer.git
+cd firefly-iii-fints-importer
+
+# 2. Optional: tweak environment
+cp .env.example .env
+
+# 3. Build & run
+docker compose up -d --build
+
+# 4. Open
+open http://localhost:8080
 ```
 
-### Running the Application
+Your configurations live in `data/configurations/*.json` (created via the web UI) and
+are mounted into the container, so they persist across rebuilds.
+
+### Without Docker
+
+Requires PHP 8.5+ with `curl`, `mbstring`, `xml`, `dom`, `zip`, `bcmath`, `intl`.
 
 ```bash
-# Development mode (hot reload enabled)
-npm run dev
-
-# Production build
-npm run build
-
-# Serve the built app
-npm run preview
+composer install
+php -S 0.0.0.0:8080 app/index.php
 ```
 
-### Project Components
+## Configuration
 
-#### Base Template (`base.twig`)
-- Responsive layout with card-based design
-- Gradient header styles
-- Semantic HTML5 structure
-- Accessible form controls
+Each bank account gets its own JSON configuration in `data/configurations/`:
 
-#### Core Views
+```json
+{
+  "bank_url": "https://hbci11.fiducia.de/cgi-bin/hbciservlet",
+  "bank_code": "51091500",
+  "bank_username": "your-username",
+  "bank_password": "your-password",
+  "bank_2fa": "900",
+  "firefly_url": "http://firefly:8080",
+  "firefly_access_token": "ey...",
+  "skip_transaction_review": "false",
+  "description_regex_match": "",
+  "description_regex_replace": "",
+  "force_mt940": false,
+  "choose_account_automation": {
+    "bank_account_iban": "DE02120300000000202051",
+    "firefly_account_id": "1",
+    "from": "now - 7 days",
+    "to": "now"
+  }
+}
+```
 
-1. **Setup** (`setup.twig`) - Bank account configuration
-2. **Data Collection** (`collecting-data.twig`) - Bank account selection and data gathering
-3. **Account Selection** (`choose-account.twig`) - Account dropdown with bank info
-4. **TAN Device** (`choose-2fa-device.twig`) - Two-factor authentication device selection
-5. **Progress Tracking** (`import-progress-batched.twig`) - Real-time import status with WebSocket/polling
-6. **Transaction Review** (`show-transactions.twig`) - Detailed transaction listing with expandable cards
-7. **Completion** (`done.twig`) - Success page with persistence string
+Fields:
+- `bank_url` — your bank's FinTS/HBCI endpoint
+- `bank_code` — BLZ (Bankleitzahl)
+- `bank_2fa` — TAN mode (`900` = TAN app, `944` = PIN/TAN, `25` = SMS-TAN, `NoPsd2TanMode` = classic HBCI)
+- `bank_2fa_device` — optional TAN device name (chosen in the UI if omitted)
+- `firefly_url` + `firefly_access_token` — your Firefly III instance and a personal access token
+- `skip_transaction_review` — import directly without the review step
+- `description_regex_match` / `description_regex_replace` — optional PCRE cleanup of descriptions
+- `force_mt940` — force MT940 statement format (banks without CAMT XML support)
+- `choose_account_automation` — pre-fill the account/date-range step (or automate fully with `?automate=true`)
 
-#### Features
+> ⚠️ `data/configurations/` contains bank credentials. Keep it out of version control.
 
-- **Real-time Progress Bar** - Shows import percentage with animated progress
-- **Transaction Review** - View and manage imported transactions
-- **Persistence Management** - Save/retrieve encryption keys for future imports
-- **Error Handling** - Expandable error details with full transaction logs
-- **Dark Mode Ready** - Gradient colors adapt to light/dark contexts
+## Step indicator
 
-## Usage Flow
+The UI shows a 5-step pipeline: **Setup → Bank → Account → Review → Import**.
+Each step maps to a `Step` class in `app/`, and the active step is highlighted.
 
-1. **Start** → `setup.twig` - Configure bank account details
-2. **Select** → `choose-account.twig` - Pick your bank account
-3. **Authenticate** → `choose-2fa-device.twig` - Select TAN device
-4. **Import** → `collecting-data.twig` - Gather transactions from bank
-5. **Review** → `show-transactions.twig` - Check imported transactions
-6. **Complete** → `done.twig` - Finalize and save persistence
+## Development
 
-## Technical Details
+```bash
+composer install
+php -S 0.0.0.0:8080 app/index.php
+```
 
-### Frontend Technologies
-- **Bootstrap 5** - Responsive grid and component library
-- **Tailwind-inspired CSS** - Custom gradient themes
-- **Vanilla JavaScript** - Lightweight, no heavy frameworks
-- **WebSocket Support** - Real-time progress updates (fallback to polling)
-
-### Security Considerations
-- Encryption keys stored securely (persistence strings)
-- Input sanitization in Twig templates
-- Proper CSP headers (via Bootstrap CDN)
-
-## Troubleshooting
-
-### Common Issues
-
-**Progress bar not updating**
-- Ensure WebSocket endpoint is configured at `websocketUrl` in the template
-- Falls back to 3-second polling if WebSocket fails
-
-**Transaction review not loading**
-- Check that `transactions` variable is populated from the backend API
-- Ensure `skip_transaction_review` is handled correctly
-
-**Form submission errors**
-- Verify `next_step` parameter is set correctly
-- Check for missing required fields in the form
-
-## Future Enhancements
-
-- Unit tests with Jest/Python
-- CI/CD pipeline integration
-- Database migration support
-- Multi-tenant configuration
-- Export functionality (CSV, PDF reports)
-- Advanced filtering and sorting of transactions
+The `package.json` / Vite tooling is legacy from an earlier front-end experiment and is
+not needed to run the PHP app.
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
