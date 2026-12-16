@@ -1,135 +1,102 @@
 {% extends 'base.twig' %}
 
-{% block title %}Collecting Data{% endblock %}
+{% block title %}Bank details{% endblock %}
 
 {% block content %}
+    {% set cfg = configuration %}
     <div class="card">
-        <div class="card-header">
-            <h2 class="h5 mb-0">
-                <i class="bi bi-arrow-down-circle-fill me-2"></i>
-                Collecting data from your bank
-            </h2>
+        <div class="card-head">
+            <div class="ico">🏦</div>
+            <div>
+                <h2>Bank details</h2>
+                <p>Review your bank connection before we log in.</p>
+            </div>
         </div>
         <div class="card-body">
-            {% if configuration is not empty %}
-                <div class="mb-4">
-                    <h5 class="h6 mb-2">
-                        <i class="bi bi-info-circle me-1"></i>
-                        Status
-                    </h5>
-                    <div class="bg-light p-3 rounded">
-                        <p class="mb-2"><strong>Bank:</strong> {{ configuration.bank_username }}</p>
-                        {% if configuration.bank_url %}
-                            <p class="mb-2"><strong>Bank URL:</strong> <code class="bg-white p-1 rounded">{{ configuration.bank_url }}</code></p>
-                        {% endif %}
-                        {% if configuration.account_iban %}
-                            <p class="mb-0"><strong>Account IBAN:</strong> <code class="bg-white p-1 rounded">{{ configuration.account_iban }}</code></p>
-                        {% endif %}
-                    </div>
-                </div>
+            {% if cfg is not empty and cfg.bank_url is defined %}
+                <dl class="kv mb-2">
+                    <dt>Bank</dt><dd><code>{{ cfg.bank_url }}</code> · code <code>{{ cfg.bank_code }}</code></dd>
+                    <dt>Username</dt><dd>{{ cfg.bank_username|default('—') }}</dd>
+                    <dt>TAN mode</dt><dd>{{ cfg.bank_2fa|default('—') }}</dd>
+                    <dt>Firefly</dt><dd><code>{{ cfg.firefly_url|default('—') }}</code></dd>
+                    <dt>Skip review</dt><dd>{% if cfg.skip_transaction_review %}<span class="chip amber">yes</span>{% else %}<span class="chip">no</span>{% endif %}</dd>
+                </dl>
             {% endif %}
 
-            {% if not results.empty %}
-                <div class="alert alert-success" role="alert">
-                    <i class="bi bi-check-circle-fill me-2"></i>
-                    Successfully retrieved account data!
-                </div>
-                
-                <div class="mb-4">
-                    <h5 class="h6 mb-2">
-                        <i class="bi bi-piggy-bank-fill me-1"></i>
-                        Accounts Found
-                    </h5>
-                    <div class="list-group">
-                        {% for index, account in accounts %}
-                            <a href="#" class="list-group-item list-group-item-action {% if loop.first %}active{% endif %}" data-index="{{ index }}">
-                                <div class="d-flex w-100 justify-content-between">
-                                    <h6 class="mb-1">{{ account.subAccount }}</h6>
-                                    <small class="text-muted">{{ account.accountNumber }}</small>
-                                </div>
-                                <p class="mb-1">
-                                    {% if account.iban %}<strong>IBAN:</strong> {{ account.iban }}<br>{% endif %}
-                                    {% if account.bic %}<strong>BIC:</strong> {{ account.bic }}<br>{% endif %}
-                                    <small>Balance: {{ account.balance|default('0.00') }} {{ account.currency|default('EUR') }}</small>
-                                </p>
-                            </a>
-                        {% endfor %}
-                    </div>
-                    <input type="hidden" name="selected_account_index" id="selected_account_index" value="0">
-                </div>
-            {% endif %}
+            <form action="." method="post" id="collect-form">
+                <input type="hidden" name="step" value="{{ next_step|default('STEP1_COLLECTING_DATA') }}">
+                <input type="hidden" name="data_collect_mode" value="{{ data_collect_mode|default('createNewDataset') }}">
+                <input type="hidden" name="config" value="{{ config_file|default('') }}">
 
-            {% if configuration.account_iban == "" and accounts|length > 0 %}
-                <div class="mb-4">
-                    <h5 class="h6 mb-2">
-                        <i class="bi bi-list-check me-1"></i>
-                        Select Account
-                    </h5>
-                    <div class="mb-3">
-                        <div class="form-floating">
-                            <select class="form-select" id="account_select" aria-label="Account selection">
-                                {% for index, account in accounts %}
-                                    <option value="{{ index }}">
-                                        {% if account.iban %}{{ account.iban }} &mdash; {% endif %}
-                                        {{ account.subAccount }}, {{ account.accountNumber }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                            <label for="account_select">Choose your account</label>
-                        </div>
-                        <div class="form-text">
-                            Select the bank account you wish to import transactions from.
-                        </div>
+                <div class="field">
+                    <label>Bank URL</label>
+                    <input type="url" name="bank_url" value="{{ cfg.bank_url|default('') }}" placeholder="https://hbci.bank.de/cgi-bin/hbciservlet" required>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label>Bank code (BLZ)</label>
+                        <input type="text" name="bank_code" value="{{ cfg.bank_code|default('') }}" placeholder="51091500" required>
+                    </div>
+                    <div class="field">
+                        <label>TAN mode</label>
+                        <select name="bank_2fa">
+                            {% for val, label in {
+                                '900': 'TAN-App (PSD2, 900)',
+                                '944': 'PIN/TAN (HBCI, 944)',
+                                '25': 'SMS-TAN (25)',
+                                'NoPsd2TanMode': 'Classic HBCI TAN'
+                            } %}
+                                <option value="{{ val }}" {% if cfg.bank_2fa|default('900') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
                     </div>
                 </div>
-            {% endif %}
+                <div class="row2">
+                    <div class="field">
+                        <label>Username</label>
+                        <input type="text" name="bank_username" value="{{ cfg.bank_username|default('') }}" autocomplete="username" required>
+                    </div>
+                    <div class="field">
+                        <label>Password</label>
+                        <input type="password" name="bank_password" value="{{ cfg.bank_password|default('') }}" autocomplete="current-password" required>
+                    </div>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label>Firefly III URL</label>
+                        <input type="url" name="firefly_url" value="{{ cfg.firefly_url|default('') }}" placeholder="http://firefly:8080" required>
+                    </div>
+                    <div class="field">
+                        <label>Firefly access token</label>
+                        <input type="text" name="firefly_access_token" value="{{ cfg.firefly_access_token|default('') }}" required>
+                    </div>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label>Regex match (optional)</label>
+                        <input type="text" name="description_regex_match" value="{{ cfg.description_regex_match|default('') }}" class="text-mono small">
+                    </div>
+                    <div class="field">
+                        <label>Regex replace (optional)</label>
+                        <input type="text" name="description_regex_replace" value="{{ cfg.description_regex_replace|default('') }}" class="text-mono small">
+                    </div>
+                </div>
+                <div class="row2">
+                    <label class="opt" style="margin:0">
+                        <input type="checkbox" name="skip_transaction_review" value="1" {% if cfg.skip_transaction_review|default(false) %}checked{% endif %}>
+                        <div class="t small">Skip transaction review</div>
+                    </label>
+                    <label class="opt" style="margin:0">
+                        <input type="checkbox" name="force_mt940" value="1" {% if cfg.force_mt940|default(false) %}checked{% endif %}>
+                        <div class="t small">Force MT940 format</div>
+                    </label>
+                </div>
 
-            <form name="next-form" action="." method="post" id="collectForm">
-                <input type="hidden" name="step" value="{{ next_step }}">
-                
-                <div class="d-grid gap-2">
-                    <button type="submit" class="btn btn-primary">
-                        {% if configuration.account_iban == "" and accounts|length > 0 %}
-                            <i class="bi bi-check-circle me-1"></i>Continue to next step
-                        {% else %}
-                            <i class="bi bi-arrow-right-circle me-1"></i>Proceed
-                        {% endif %}
-                    </button>
+                <div class="row2 mt-2">
+                    <a href="/" class="btn btn-ghost btn-block">← Back</a>
+                    <button type="submit" class="btn btn-primary btn-block">Continue →</button>
                 </div>
             </form>
         </div>
     </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Handle account selection
-        const accountSelect = document.getElementById('account_select');
-        const selectedAccountInput = document.getElementById('selected_account_index');
-        const collectForm = document.getElementById('collectForm');
-        
-        if (accountSelect && selectedAccountInput) {
-            accountSelect.addEventListener('change', function() {
-                selectedAccountInput.value = this.value;
-            });
-            
-            // Auto-select first account if exists
-            if (accountSelect.options.length > 0 && selectedAccountInput.value === '') {
-                accountSelect.value = 0;
-                selectedAccountInput.value = 0;
-            }
-        }
-        
-        // Form validation
-        collectForm.addEventListener('submit', function(e) {
-            const accountSelect = document.getElementById('account_select');
-            if (accountSelect && accountSelect.value === '' && 
-                document.querySelector('[name="data_collect_mode"]').value === 'createNewDataset') {
-                e.preventDefault();
-                alert('Please select an account or choose to create a new configuration');
-            }
-        });
-    });
-</script>
 {% endblock %}

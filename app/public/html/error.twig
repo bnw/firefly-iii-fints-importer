@@ -3,42 +3,27 @@
 {% block title %}Error{% endblock %}
 
 {% block content %}
-    <div class="card">
-        <div class="card-header bg-danger bg-gradient">
-            <h2 class="h5 mb-0 text-white">
-                <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                {{ error_header }}
-            </h2>
+    <div class="card danger">
+        <div class="card-head">
+            <div class="ico">⚠️</div>
+            <div>
+                <h2>{{ error_header|default('Something went wrong') }}</h2>
+            </div>
         </div>
         <div class="card-body">
-            <div class="mb-4">
-                <div class="alert alert-danger" role="alert">
-                    <i class="bi bi-exclamation-circle me-2"></i>
-                    <div>{{ error_message|nl2br }}</div>
-                </div>
-                
-                <div class="d-grid gap-2 col-md-6 mx-auto">
-                    <a href="/" class="btn btn-outline-primary">
-                        <i class="bi bi-arrow-left-circle me-1"></i>
-                        Back to Start
-                    </a>
-                </div>
-            </div>
-            
-            {% if error_details %}
-                <div class="mt-4">
-                    <button class="btn btn-link text-decoration-none" type="button" data-bs-toggle="collapse" data-bs-target="#errorDetailsCollapse" aria-expanded="false" aria-controls="errorDetailsCollapse">
-                        <i class="bi bi-eye-fill me-1"></i>
-                        Show full error details
-                    </button>
-                    
-                    <div class="collapse mt-3" id="errorDetailsCollapse" style="max-width: none;">
-                        <div class="bg-light p-3 rounded">
-                            <pre class="mb-0"><code>{{ error_details }}</code></pre>
-                        </div>
-                    </div>
-                </div>
+            <div class="alert alert-danger">{{ error_message|nl2br }}</div>
+
+            {% if error_details is defined and error_details %}
+                <details>
+                    <summary class="small muted">Show technical details</summary>
+                    <pre class="pre-wrap" style="border:1px solid var(--border);border-radius:10px;padding:.8rem;background:#0a0c11">{{ error_details }}</pre>
+                </details>
             {% endif %}
+
+            <div class="row2 mt-2">
+                <a href="/" class="btn btn-ghost btn-block">← Back to start</a>
+                <a href="https://github.com/bnw/firefly-iii-fints-importer/issues/new" target="_blank" rel="noopener" class="btn btn-danger btn-block">Report this error</a>
+            </div>
         </div>
     </div>
 {% endblock %}

@@ -1,70 +1,61 @@
 {% extends 'base.twig' %}
 
-{% block title %}Choose Account{% endblock %}
+{% block title %}Choose account{% endblock %}
 
 {% block content %}
     <div class="card">
-        <div class="card-header">
-            <h2 class="h5 mb-0">
-                <i class="bi bi-folder-fill me-2"></i>
-                Choose Bank Account
-            </h2>
+        <div class="card-head">
+            <div class="ico">💳</div>
+            <div>
+                <h2>Choose account &amp; date range</h2>
+                <p>Which bank account to pull from, where to import, and which period.</p>
+            </div>
         </div>
         <div class="card-body">
             {% if bank_accounts|length == 0 %}
-                <div class="alert alert-warning" role="alert">
-                    <i class="bi bi-exclamation-triangle me-2"></i>
-                    No bank accounts configured yet.
-                    <a href="/" class="text-primary">
-                        <i class="bi bi-arrow-up-circle-fill me-1"></i>Back to start
-                    </a>
-                </div>
-            {% elif bank_accounts|length > 0 %}
-                <div class="mb-4">
-                    <h5 class="h6 mb-2">
-                        <i class="bi bi-credit-card me-1"></i>
-                        Your Bank Accounts
-                    </h5>
-                    <div class="list-group">
-                        {% for index, account in bank_accounts %}
-                            <a href="#" class="list-group-item list-group-item-action {% if loop.first %}active{% endif %}" data-index="{{ index }}">
-                                <div class="d-flex w-100 justify-content-between">
-                                    <h6 class="mb-1">
-                                        <strong>{{ account.getSubAccount() }}</strong>
-                                    </h6>
-                                    <small class="text-muted">
-                                        {{ account.getAccountNumber() }}
-                                    </small>
-                                </div>
-                            </a>
-                        {% endfor %}
-                    </div>
-                    <input type="hidden" name="bank_account" id="bank_account" value="{{ bank_accounts|first|index }}" />
-                </div>
+                <div class="alert alert-warn">No bank accounts were returned by your bank. <a href="/">Back to start</a></div>
             {% endif %}
 
             <form name="next-form" action="." method="post" id="accountForm">
                 <input type="hidden" name="step" value="{{ next_step }}">
-                
-                <div class="mb-4">
-                    <label for="bank_account" class="form-label">
-                        <i class="bi bi-folder-fill me-1"></i>
-                        Bank Account
-                    </label>
-                    <select class="form-select" id="bank_account" name="bank_account" required>
+
+                <div class="field">
+                    <label>Bank account</label>
+                    <select name="bank_account">
                         {% for index, account in bank_accounts %}
-                            <option value="{{ index }}" {% if account.id == bank_accounts|first|index %}selected{% endif %}>
-                                <span>{{ account.getSubAccount() }}</span>
-                                {{ account.getAccountNumber() }}
+                            <option value="{{ index }}" {% if index == bank_account_index|default(0) %}selected{% endif %}>
+                                {% if account.getIban() %}{{ account.getIban() }} — {% endif %}{{ account.getSubAccount()|default('') }} · {{ account.getName()|default('') }}
                             </option>
                         {% endfor %}
                     </select>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-100">
-                    <i class="bi bi-arrow-right-circle me-1"></i>
-                    Proceed to next step
-                </button>
+                <div class="field">
+                    <label>Import into Firefly III</label>
+                    <select name="firefly_account">
+                        {% for acc in firefly_accounts %}
+                            <option value="{{ acc.id }}" {% if acc.id|string == firefly_account_id|default('') %}selected{% endif %}>
+                                {{ acc.attributes.name }}{% if acc.attributes.iban %} · {{ acc.attributes.iban }}{% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="row2">
+                    <div class="field">
+                        <label>From</label>
+                        <input type="date" name="date_from" value="{{ default_from_date|date('Y-m-d') }}" required>
+                    </div>
+                    <div class="field">
+                        <label>To</label>
+                        <input type="date" name="date_to" value="{{ default_to_date|date('Y-m-d') }}" required>
+                    </div>
+                </div>
+
+                <div class="row2 mt-1">
+                    <a href="." class="btn btn-ghost btn-block">← Back</a>
+                    <button type="submit" class="btn btn-primary btn-block">Fetch transactions →</button>
+                </div>
             </form>
         </div>
     </div>
@@ -72,15 +63,11 @@
 
 {% block extra_js %}
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const accountSelect = document.getElementById('bank_account');
-        const nextStep = document.getElementById('next-step');
-        
-        if (accountSelect && nextStep) {
-            accountSelect.addEventListener('change', function() {
-                nextStep.textContent = 'Proceed to next step';
-            });
-        }
-    });
+(function () {
+    const auto = {{ auto_submit_form_via_js|default(false) ? 'true' : 'false' }};
+    if (auto) {
+        setTimeout(() => document.getElementById('accountForm').submit(), 3000);
+    }
+})();
 </script>
 {% endblock %}

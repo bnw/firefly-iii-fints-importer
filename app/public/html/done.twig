@@ -1,110 +1,55 @@
 {% extends 'base.twig' %}
 
-{% block title %}Import Completed{% endblock %}
+{% block title %}Done{% endblock %}
 
 {% block content %}
-    <div class="card">
-        <div class="card-header">
-            <h2 class="h5 mb-0">
-                <i class="bi bi-check-circle-fill text-success me-2"></i>
-                Import Finished
-            </h2>
+    <div class="card success">
+        <div class="card-head">
+            <div class="ico">✅</div>
+            <div>
+                <h2>Import finished</h2>
+                <p>{{ total_num_transactions|default(0) }} transactions were processed.</p>
+            </div>
         </div>
         <div class="card-body">
-            <div class="mb-4">
-                <h3 class="h5 mb-3">
-                    <i class="bi bi-piggy-bank-fill text-success me-2"></i>
-                    {{ total_num_transactions }} transactions imported
-                </h3>
-                
-                <div class="alert alert-success" role="alert">
-                    <i class="bi bi-check-circle me-2"></i>
-                    All transactions have been successfully sent to Firefly III.
+            {% if import_messages|length > 0 %}
+                <div class="alert alert-warn mb-2">
+                    ⚠️ {{ import_messages|length }} transaction{{ import_messages|length > 1 ? 's' : '' }} had validation issues in Firefly III and may have been rejected:
                 </div>
-            </div>
-
-            {% if fints_persistence %}
-                <div class="mb-4">
-                    <h5 class="h6 mb-3">
-                        <i class="bi bi-key-fill me-2"></i>
-                        Persistence String
-                    </h5>
-                    <div class="input-group mb-3">
-                        <input type="text" class="form-control" value="{{ fints_persistence }}" readonly id="persistenceString">
-                        <button class="btn btn-outline-secondary" type="button" onclick="copyToClipboard('persistenceString')">
-                            <i class="bi bi-clipboard"></i> Copy
-                        </button>
-                    </div>
-                    <div class="alert alert-info" role="alert">
-                        <i class="bi bi-info-circle me-2"></i>
-                        Save this string for future use. It contains your encrypted credentials and can be reused in subsequent imports.
-                    </div>
-                </div>
-            {% endif %}
-
-            {% if import_messages is not empty and import_messages|length > 0 %}
-                <div class="mb-4">
-                    <h5 class="h6 mb-3">
-                        <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>
-                        {{ import_messages|length }} Transactions with Issues
-                    </h5>
-                    <div class="alert alert-warning" role="alert">
-                        <i class="bi bi-exclamation-triangle me-2"></i>
-                        These transactions may not have been imported due to validation issues.
-                    </div>
-                    
-                    <div class="mb-3">
-                        <div class="accordion" id="importIssuesAccordion">
-                            {% for message in import_messages %}
-                                <div class="accordion-item">
-                                    <h2 class="accordion-header" id="heading{{ loop.index }}">
-                                        <button class="accordion-button {% if loop.first %}collapsed{% else %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ loop.index }}" aria-expanded="false" aria-controls="collapse{{ loop.index }}">
-                                            <div class="d-flex justify-content-between align-items-center">
-                                                <div>
-                                                    <strong>
-                                                        {% if message.transaction.getCreditDebit == 'debit' %}-{% endif %}{{ message.transaction.getAmount() }}&euro;
-                                                    </strong>
-                                                    from {{ message.transaction.getName() }}
-                                                </div>
-                                                <span class="badge bg-warning text-dark">{{ message.messages|length }} issue{{ message.messages|length > 1 ? 's' : '' }}</span>
-                                            </div>
-                                        </button>
-                                    </h2>
-                                    <div id="collapse{{ loop.index }}" class="accordion-collapse collapse {% if loop.first %}show{% endif %}" aria-labelledby="heading{{ loop.index }}" data-bs-parent="#importIssuesAccordion">
-                                        <div class="accordion-body">
-                                            <p><strong>Description:</strong> {{ message.transaction.getMainDescription() }}</p>
-                                            {% if message.transaction.getStructuredDescription().ABWA is defined %}
-                                                <p><strong>Reference:</strong> {{ message.transaction.getStructuredDescription()['ABWA'] }}</p>
-                                            {% endif %}
-                                            <div class="mb-3">
-                                                <h6 class="h6 mb-2">Issues:</h6>
-                                                <ul class="list-unstyled">
-                                                    {% for error in message.messages %}
-                                                        <li class="mb-2">
-                                                            <i class="bi bi-exclamation-circle text-warning me-1"></i>
-                                                            {{ error }}
-                                                        </li>
-                                                    {% endfor %}
-                                                </ul>
-                                            </div>
-                                        </div>
-                                    </div>
+                <div style="max-height: 300px; overflow-y: auto;">
+                    {% for m in import_messages %}
+                        <div class="tx mb-1">
+                            <span class="amt {{ m.transaction.getCreditDebit() == m.transaction.CD_DEBIT ? 'debit' : 'credit' }} text-mono">
+                                {{ m.transaction.getAmount()|number_format(2) }}
+                            </span>
+                            <div class="meta">
+                                <div class="name">{{ m.transaction.getName() }} · {{ m.transaction.getValutaDate() ? m.transaction.getValutaDate()|date('Y-m-d') : '' }}</div>
+                                <div class="desc">
+                                    {% for err in m.messages %}{{ loop.first ? '' : ' · ' }}{{ err }}{% endfor %}
                                 </div>
-                            {% endfor %}
+                            </div>
                         </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="alert alert-ok">All transactions were accepted by Firefly III. 🎉</div>
+            {% endif %}
+
+            {% if fints_persistence is defined and fints_persistence %}
+                <hr class="divider">
+                <div class="field" style="margin-bottom:0">
+                    <label>FinTS persistence string</label>
+                    <div class="row2">
+                        <input type="text" class="text-mono small" id="persistenceString" value="{{ fints_persistence }}" readonly>
+                        <button type="button" class="btn btn-sm" id="copy-persistence">Copy</button>
                     </div>
+                    <div class="hint">Add this value as <code>bank_fints_persistence</code> to your configuration to speed up future logins.</div>
                 </div>
             {% endif %}
 
-            <div class="d-grid gap-2">
-                <a href="/" class="btn btn-outline-primary">
-                    <i class="bi bi-arrow-left-circle me-1"></i>
-                    Start New Import
-                </a>
-                <a href="https://github.com/firefly-iii-importer/fints-importer/issues" target="_blank" class="btn btn-outline-secondary">
-                    <i class="bi bi-bug me-1"></i>
-                    Report Issue
-                </a>
+            <div class="row2 mt-2">
+                <a href="/" class="btn btn-primary btn-block">Start new import</a>
+                <a href="https://github.com/bnw/firefly-iii-fints-importer/issues" target="_blank" rel="noopener" class="btn btn-ghost btn-block">Report an issue</a>
             </div>
         </div>
     </div>
@@ -112,31 +57,21 @@
 
 {% block extra_js %}
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Copy to clipboard function
-        window.copyToClipboard = function(elementId) {
-            const copyText = document.getElementById(elementId);
-            copyText.select();
-            copyText.setSelectionRange(0, 99999);
-            
-            try {
-                document.execCommand('copy');
-                // Show success feedback
-                const originalText = event.target.innerHTML;
-                event.target.innerHTML = '<i class="bi bi-check"></i> Copied!';
-                setTimeout(() => {
-                    event.target.innerHTML = originalText;
-                }, 2000);
-            } catch (err) {
-                alert('Unable to copy text');
-            }
-        };
-        
-        // Auto focus on persistence string if present
-        const persistenceInput = document.getElementById('persistenceString');
-        if (persistenceInput && persistenceInput.value) {
-            persistenceInput.select();
+(function () {
+    const btn = document.getElementById('copy-persistence');
+    if (!btn) return;
+    btn.addEventListener('click', async function () {
+        const el = document.getElementById('persistenceString');
+        try {
+            await navigator.clipboard.writeText(el.value);
+            const old = btn.textContent;
+            btn.textContent = 'Copied ✓';
+            setTimeout(() => btn.textContent = old, 1500);
+        } catch (e) {
+            el.select();
+            document.execCommand('copy');
         }
     });
+})();
 </script>
 {% endblock %}

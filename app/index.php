@@ -1,197 +1,219 @@
 <?php
 declare(strict_types=1);
 
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
+use App\Step;
 
 // Load environment variables
 $envFile = __DIR__ . '/../.env';
 if (file_exists($envFile)) {
     $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
     foreach ($lines as $line) {
-        if (strpos(trim($line), '#') === 0) {
+        if (trim($line) === '' || strpos(trim($line), '#') === 0) {
             continue;
         }
-        list($name, $value) = explode('=', $line, 2);
-        $_ENV[trim($name)] = trim($value);
+        $parts = explode('=', $line, 2);
+        if (count($parts) === 2) {
+            $_ENV[trim($parts[0])] = trim($parts[1]);
+        }
     }
 }
 
-// API: Get list of config files
-if ($_SERVER['REQUEST_URI'] === '/api/config-files' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+$projectRoot = __DIR__ . '/../';
+
+// ---------------------------------------------------------------------------
+// API routes
+// ---------------------------------------------------------------------------
+
+function list_config_files(string $projectRoot): array
+{
     $configDirs = [
-        __DIR__ . '/../data/configurations',
-        __DIR__ . '/../app/configurations'
+        $projectRoot . 'data/configurations',
+        $projectRoot . 'app/configurations',
     ];
-    
+
     $files = [];
     foreach ($configDirs as $dir) {
-        if (is_dir($dir)) {
-            $dirFiles = scandir($dir);
-            foreach ($dirFiles as $file) {
-                if ($file === '.' || $file === '..') {
-                    continue;
-                }
-                $filePath = $dir . DIRECTORY_SEPARATOR . $file;
-                if (is_file($filePath)) {
-                    $files[] = [
-                        'name' => $file,
-                        'path' => $filePath,
-                        'relative' => str_replace(__DIR__ . '/../', '', $filePath)
-                    ];
-                }
+        if (!is_dir($dir)) {
+            continue;
+        }
+        foreach (scandir($dir) as $file) {
+            if ($file === '.' || $file === '..' || !str_ends_with($file, '.json')) {
+                continue;
+            }
+            $filePath = $dir . DIRECTORY_SEPARATOR . $file;
+            if (is_file($filePath)) {
+                $files[] = [
+                    'name' => $file,
+                    'path' => $filePath,
+                    'relative' => str_replace($projectRoot, '', $filePath),
+                ];
             }
         }
     }
-    
+    usort($files, fn($a, $b) => strcasecmp($a['name'], $b['name']));
+    return $files;
+}
+
+function resolve_config_path(string $relativePath, string $projectRoot): ?string
+{
+    $relativePath = rawurldecode($relativePath);
+    if (strpos($relativePath, '..') !== false || str_starts_with($relativePath, '/')) {
+        return null;
+    }
+    $real = realpath($projectRoot . $relativePath);
+    $rootReal = realpath($projectRoot);
+    if ($real === false || $rootReal === false || strpos($real, $rootReal) !== 0) {
+        return null;
+    }
+    return $real;
+}
+
+// GET /api/config-files
+if (($_SERVER['REQUEST_URI'] ?? '') === '/api/config-files' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     header('Content-Type: application/json');
-    echo json_encode(['files' => $files]);
+    echo json_encode(['files' => list_config_files($projectRoot)]);
     exit;
 }
 
-// API: Get a specific config file
-if (preg_match('~^/api/config/(.+)$~', $_SERVER['REQUEST_URI'], $matches) && $_SERVER['REQUEST_METHOD'] === 'GET') {
-    $relativePath = urldecode($matches[1]);
-    $filePath = __DIR__ . '/../' . $relativePath;
-    
-    // Security check: ensure the file is within the project directory
-    $realPath = realpath($filePath);
-    $projectRoot = realpath(__DIR__ . '/../');
-    if (strpos($realPath, $projectRoot) !== 0) {
-        http_response_code(403);
-        header('Content-Type: application/json');
-        echo json_encode(['error' => 'Access denied']);
-        exit;
-    }
-    
-    if (!is_file($realPath)) {
+// GET /api/config/{path}
+if (preg_match('~^/api/config/(.+)$~', $_SERVER['REQUEST_URI'] ?? '', $matches) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    header('Content-Type: application/json');
+    $real = resolve_config_path($matches[1], $projectRoot);
+    if ($real === null || !is_file($real)) {
         http_response_code(404);
-        header('Content-Type: application/json');
         echo json_encode(['error' => 'File not found']);
         exit;
     }
-    
-    $config = json_decode(file_get_contents($realPath), true);
+    $config = json_decode(file_get_contents($real), true);
     if ($config === null) {
         http_response_code(400);
-        header('Content-Type: application/json');
         echo json_encode(['error' => 'Invalid JSON']);
         exit;
     }
-    
-    header('Content-Type: application/json');
-    echo json_encode(['config' => $config]);
+    echo json_encode(['config' => $config, 'path' => str_replace($projectRoot, '', $real)]);
     exit;
 }
 
-// API: Save a config file
-if ($_SERVER['REQUEST_URI'] === '/save-config' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+// POST /save-config
+if (($_SERVER['REQUEST_URI'] ?? '') === '/save-config' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    header('Content-Type: application/json');
     $configFilePath = $_POST['config_file_path'] ?? '';
     $configJson = $_POST['config_json'] ?? '';
-    
-    if (empty($configFilePath) || empty($configJson)) {
-        header('Content-Type: application/json');
+    if ($configFilePath === '' || $configJson === '') {
         echo json_encode(['success' => false, 'error' => 'Missing parameters']);
         exit;
     }
-    
-    $filePath = __DIR__ . '/../' . $configFilePath;
-    
-    // Security check: ensure the file is within the project directory
-    $realPath = realpath($filePath);
-    $projectRoot = realpath(__DIR__ . '/../');
-    if (strpos($realPath, $projectRoot) !== 0) {
-        header('Content-Type: application/json');
+    $real = resolve_config_path($configFilePath, $projectRoot);
+    if ($real === null) {
         echo json_encode(['success' => false, 'error' => 'Access denied']);
         exit;
     }
-    
-    // Validate JSON
-    $config = json_decode($configJson, true);
-    if ($config === null) {
-        header('Content-Type: application/json');
+    if (json_decode($configJson, true) === null) {
         echo json_encode(['success' => false, 'error' => 'Invalid JSON']);
         exit;
     }
-    
-    // Ensure directory exists
-    $dir = dirname($realPath);
-    if (!is_dir($dir)) {
-        mkdir($dir, 0755, true);
+    $dir = dirname($real);
+    if (!is_dir($dir) && !mkdir($dir, 0755, true)) {
+        echo json_encode(['success' => false, 'error' => 'Could not create directory']);
+        exit;
     }
-    
-    // Save file
-    if (file_put_contents($realPath, $configJson) === false) {
-        header('Content-Type: application/json');
+    // Pretty-print before saving
+    $normalized = json_encode(json_decode($configJson, true), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+    if (file_put_contents($real, $normalized) === false) {
         echo json_encode(['success' => false, 'error' => 'Failed to save file']);
         exit;
     }
-    
-    header('Content-Type: application/json');
-    echo json_encode(['success' => true]);
+    echo json_encode(['success' => true, 'path' => str_replace($projectRoot, '', $real)]);
     exit;
 }
 
-// If none of the above, continue to the main application
-require_once __DIR__ . '/../vendor/autoload.php';
-require_once __DIR__ . '/../Setup.php';
+// GET /health
+if (($_SERVER['REQUEST_URI'] ?? '') === '/health') {
+    header('Content-Type: application/json');
+    echo json_encode(['status' => 'ok', 'php' => PHP_VERSION]);
+    exit;
+}
 
-use App\StepFunction;
-use App\FinTsFactory;
-use App\ConfigurationFactory;
-use App\TanHandler;
-use App\TransactionsToFireflySender;
+// ---------------------------------------------------------------------------
+// Main application
+// ---------------------------------------------------------------------------
+require_once __DIR__ . '/../vendor/autoload.php';
+
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
-use App\Step;
-use GrumpyDictator\FFIIIApiSupport\Request\GetAccountsRequest;
+use Symfony\Component\HttpFoundation\Session\Storage\Handler\StrictSessionHandler;
 
 $loader = new \Twig\Loader\FilesystemLoader(__DIR__ . '/../app/public/html');
-$twig   = new \Twig\Environment($loader);
-$automate_without_js = false;
+$twig = new \Twig\Environment($loader, [
+    'cache' => __DIR__ . '/../var/twig',
+    'auto_reload' => true,
+    'debug' => getenv('APP_DEBUG') === '1',
+]);
+
+// Map a step name to the step indicator group it belongs to.
+$stepGroups = [
+    Step::STEP0_SETUP => 0,
+    Step::STEP1_COLLECTING_DATA => 1,
+    Step::STEP1p5_CHOOSE_2FA_DEVICE => 1,
+    Step::STEP2_LOGIN => 1,
+    Step::STEP3_CHOOSE_ACCOUNT => 2,
+    Step::STEP4_GET_IMPORT_DATA => 3,
+    Step::STEP5_RUN_IMPORT_BATCHED => 4,
+];
+
+// The step indicator highlight. The global 'current_step_group' is set right
+// before each step function runs (see below), so 'step_class()' always knows
+// which step is active.
+$twig->addGlobal('current_step_group', 0);
+$twig->addFunction(new \Twig\TwigFunction('step_class', function (string $group): string {
+    $current = (int) ($GLOBALS['current_step_group'] ?? 0);
+    $map = ['setup' => 0, 'bank' => 1, 'account' => 2, 'review' => 3, 'import' => 4];
+    $index = $map[$group] ?? -1;
+    if ($index < $current) {
+        return 'done';
+    }
+    if ($index === $current) {
+        return 'current';
+    }
+    return 'future';
+}));
 
 $request = Request::createFromGlobals();
 
-$current_step = new Step($request->request->get('step', Step::STEP0_SETUP));
-
-$session = new Session();
+// Use strict session handling (native PHP session storage, no custom save
+// handler objects that trigger PHP 8.5/8.6 create_sid() deprecations).
+$session = new Session(new StrictSessionHandler());
 $session->start();
 
-if (isset($_GET['automate'])) {
-    $automate_without_js = $_GET['automate'] == "true";
-}
+$current_step = new Step($request->request->get('step', Step::STEP0_SETUP));
 
-do
-{
-    switch ((string)$current_step) {
+$automate_without_js = filter_var($_GET['automate'] ?? '', FILTER_VALIDATE_BOOLEAN);
+
+$GLOBALS['current_step_group'] = 0;
+do {
+    $GLOBALS['current_step_group'] = $stepGroups[(string) $current_step] ?? 0;
+    switch ((string) $current_step) {
         case Step::STEP0_SETUP:
             $current_step = StepFunction\Setup();
             break;
-
         case Step::STEP1_COLLECTING_DATA:
             $current_step = StepFunction\CollectData();
             break;
-
         case Step::STEP1p5_CHOOSE_2FA_DEVICE:
             $current_step = StepFunction\Choose2FADevice();
             break;
-
         case Step::STEP2_LOGIN:
             $current_step = StepFunction\Login();
             break;
-
         case Step::STEP3_CHOOSE_ACCOUNT:
             $current_step = StepFunction\ChooseAccount();
             break;
-
         case Step::STEP4_GET_IMPORT_DATA:
             $current_step = StepFunction\GetImportData();
             break;
-
         case Step::STEP5_RUN_IMPORT_BATCHED:
             $current_step = StepFunction\RunImportBatched();
             break;
-
         default:
             $current_step = Step::DONE;
             break;

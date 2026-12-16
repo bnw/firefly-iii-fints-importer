@@ -1,215 +1,153 @@
 {% extends 'base.twig' %}
 
-{% block title %}Configuration Editor{% endblock %}
+{% block title %}Configuration{% endblock %}
 
 {% block content %}
     <div class="card">
-        <div class="card-header">
-            <h2 class="h5 mb-0">
-                <i class="bi bi-gear-fill me-2"></i>
-                Configuration Settings
-            </h2>
+        <div class="card-head">
+            <div class="ico">⚙️</div>
+            <div>
+                <h2>Start an import</h2>
+                <p>Pick a saved configuration or create a new one.</p>
+            </div>
         </div>
         <div class="card-body">
-            <div class="d-grid gap-2 mb-4">
-                <button type="button" class="btn btn-primary" onclick="loadConfigFiles()">
-                    <i class="bi bi-folder2-open me-1"></i>
-                    Load Configurations
-                </button>
-                <button type="button" class="btn btn-outline-secondary" onclick="showNewConfigForm()">
-                    <i class="bi bi-plus-circle me-1"></i>
-                    New Configuration
-                </button>
-            </div>
-
-            <div id="configSelector" style="display: none;">
-                <div class="mb-4">
-                    <label for="configFileSelect" class="form-label">Select Configuration File</label>
-                    <select class="form-select" id="configFileSelect" onchange="loadConfig(this.value)">
-                        <option value="">Choose a configuration file...</option>
-                    </select>
-                </div>
-            </div>
-
-            <form name="configForm" id="configForm" action="/save-config" method="post" style="display: none;">
-                <input type="hidden" id="configFilePath" name="config_file_path" value="">
-                
-                <div class="mb-4">
-                    <h5 class="h6 mb-3">
-                        <i class="bi bi-pencil-square me-2"></i>
-                        JSON Configuration Editor
-                    </h5>
-                    <div class="mb-3">
-                        <label for="configJsonInput" class="form-label">JSON Content</label>
-                        <textarea class="form-control font-monospace" id="configJsonInput" name="config_json" rows="20" onkeyup="validateJson()"></textarea>
-                        <div class="form-text">
-                            <i class="bi bi-info-circle me-1"></i>
-                            Edit the configuration as valid JSON. Valid JSON will be validated in real-time.
-                        </div>
+            {% if files|length > 0 %}
+                <div class="field">
+                    <label>Saved configurations</label>
+                    <div class="opt-list" id="config-list">
+                        {% for file in files %}
+                            <label class="opt" data-path="{{ file }}">
+                                <input type="radio" name="config" value="{{ file }}" {% if loop.first %}checked{% endif %}>
+                                <div>
+                                    <div class="t">📄 {{ file|split('/')|last }}</div>
+                                    <div class="s muted">{{ file }}</div>
+                                </div>
+                            </label>
+                        {% endfor %}
                     </div>
                 </div>
 
-                <div class="alert alert-info" role="alert">
-                    <i class="bi bi-info-circle me-2"></i>
-                    The configuration file is stored in the <code>data/configurations</code> directory. Make sure to save your changes.
+                <div class="row2 mt-1">
+                    <button type="button" class="btn btn-primary btn-block" id="load-config">Load &amp; edit</button>
+                    <form action="." method="get">
+                        <input type="hidden" name="config" id="run-config-input">
+                        <button type="submit" class="btn btn-success btn-block" id="run-config">Run import</button>
+                    </form>
+                </div>
+            {% else %}
+                <div class="alert alert-info">No configuration files found yet.</div>
+            {% endif %}
+
+            <hr class="divider">
+
+            <form action="." method="post" id="new-config-form">
+                <input type="hidden" name="data_collect_mode" value="createNewDataset">
+                <input type="hidden" name="step" value="STEP1p5_CHOOSE_2FA_DEVICE">
+
+                <div class="field">
+                    <label>Bank</label>
+                    <div class="row2">
+                        <input type="text" name="bank_url" placeholder="https://hbci.bank.de/cgi-bin/hbciservlet" required>
+                        <input type="text" name="bank_code" placeholder="51091500" required pattern="[0-9]+">
+                    </div>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label>Username</label>
+                        <input type="text" name="bank_username" autocomplete="username" required>
+                    </div>
+                    <div class="field">
+                        <label>Password</label>
+                        <input type="password" name="bank_password" autocomplete="current-password" required>
+                    </div>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label>2FA / TAN mode</label>
+                        <select name="bank_2fa">
+                            <option value="900">TAN-App (PSD2, mode 900)</option>
+                            <option value="944">PIN/TAN (HBCI, mode 944)</option>
+                            <option value="NoPsd2TanMode">Classic HBCI TAN (no PSD2)</option>
+                            <option value="25">SMS-TAN</option>
+                        </select>
+                        <div class="hint">Pick the TAN mode your bank offers; the exact numeric id can vary — see your bank's HBCI/FinTS docs.</div>
+                    </div>
+                    <div class="field">
+                        <label>Firefly III URL</label>
+                        <input type="url" name="firefly_url" placeholder="http://firefly:8080" required>
+                    </div>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label>Firefly access token</label>
+                        <input type="text" name="firefly_access_token" required>
+                    </div>
+                    <div class="field">
+                        <label>TAN device</label>
+                        <input type="text" name="bank_2fa_device" placeholder="optional — chosen next if needed">
+                    </div>
                 </div>
 
-                <div class="d-grid gap-2">
-                    <button type="submit" class="btn btn-primary" id="saveConfigBtn" disabled>
-                        <i class="bi bi-save me-1"></i>
-                        Save Configuration
-                    </button>
-                    <button type="button" class="btn btn-outline-danger" onclick="resetConfigForm()">
-                        <i class="bi bi-x-circle me-1"></i>
-                        Reset
-                    </button>
+                <div class="field">
+                    <label class="opt" style="margin-bottom:0">
+                        <input type="checkbox" name="skip_transaction_review" value="1">
+                        <div class="t">Skip transaction review <span class="muted small">(import straight through)</span></div>
+                    </label>
                 </div>
+                <div class="field">
+                    <label class="opt" style="margin-bottom:0">
+                        <input type="checkbox" name="force_mt940" value="1">
+                        <div class="t">Force MT940 format <span class="muted small">(banks without CAMT XML)</span></div>
+                    </label>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block mt-1">Save &amp; start import →</button>
             </form>
-
-            <div id="loadingIndicator" class="text-center py-4" style="display: none;">
-                <div class="spinner-border text-primary" role="status">
-                    <span class="visually-hidden">Loading...</span>
-                </div>
-                <p class="mt-2 text-muted">Loading configuration...</p>
-            </div>
         </div>
     </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-    let allConfigFiles = [];
-    
-    function showLoading(show) {
-        const loading = document.getElementById('loadingIndicator');
-        loading.style.display = show ? 'block' : 'none';
+(function () {
+    const radios = document.querySelectorAll('input[name="config"]');
+    const loadBtn = document.getElementById('load-config');
+    const runInput = document.getElementById('run-config-input');
+    const runBtn = document.getElementById('run-config');
+
+    function selectedPath() {
+        for (const r of radios) if (r.checked) return r.value;
+        return null;
     }
-    
-    function validateJson() {
-        const jsonInput = document.getElementById('configJsonInput');
-        const saveBtn = document.getElementById('saveConfigBtn');
-        
-        try {
-            const json = JSON.parse(jsonInput.value);
-            saveBtn.disabled = false;
-            jsonInput.classList.remove('is-invalid');
-            jsonInput.classList.add('is-valid');
-            return true;
-        } catch (error) {
-            saveBtn.disabled = true;
-            jsonInput.classList.add('is-invalid');
-            jsonInput.classList.remove('is-valid');
-            return false;
-        }
+    function refresh() {
+        const p = selectedPath();
+        loadBtn.disabled = !p;
+        runBtn.disabled = !p;
+        if (p) { runInput.value = p; runInput.dispatchEvent(new Event('change')); }
     }
-    
-    function loadConfigFiles() {
-        showLoading(true);
-        fetch('/api/config-files')
-            .then(response => response.json())
-            .then(data => {
-                allConfigFiles = data.files;
-                populateConfigSelector();
-                showLoading(false);
-            })
-            .catch(error => {
-                console.error('Error loading config files:', error);
-                showLoading(false);
-                alert('Error loading configuration files');
-            });
-    }
-    
-    function populateConfigSelector() {
-        const select = document.getElementById('configFileSelect');
-        select.innerHTML = '<option value="">Choose a configuration file...</option>';
-        
-        allConfigFiles.forEach(file => {
-            const option = document.createElement('option');
-            option.value = file.path;
-            option.textContent = file.name;
-            select.appendChild(option);
+    radios.forEach(r => r.addEventListener('change', refresh));
+    refresh();
+
+    if (loadBtn) {
+        loadBtn.addEventListener('click', async function () {
+            const p = selectedPath();
+            if (!p) return;
+            loadBtn.disabled = true;
+            loadBtn.innerHTML = '<span class="spin"></span> Loading…';
+            try {
+                const res = await fetch('/api/config/' + encodeURIComponent(p));
+                const data = await res.json();
+                if (data.config) openEditor(data.config, p);
+                else alert('Could not load configuration: ' + (data.error || 'unknown error'));
+            } catch (e) {
+                alert('Could not load configuration: ' + e);
+            } finally {
+                loadBtn.disabled = false;
+                loadBtn.innerHTML = 'Load &amp; edit';
+            }
         });
-        
-        document.getElementById('configSelector').style.display = 'block';
     }
-    
-    function loadConfig(filePath) {
-        if (!filePath) return;
-        
-        showLoading(true);
-        fetch(`/api/config/${encodeURIComponent(filePath)}`)
-            .then(response => response.json())
-            .then(data => {
-                document.getElementById('configJsonInput').value = JSON.stringify(data.config, null, 2);
-                document.getElementById('configFilePath').value = filePath;
-                
-                document.getElementById('configForm').style.display = 'block';
-                showLoading(false);
-                validateJson();
-            })
-            .catch(error => {
-                console.error('Error loading config:', error);
-                showLoading(false);
-                alert('Error loading configuration');
-            });
-    }
-    
-    function showNewConfigForm() {
-        document.getElementById('configJsonInput').value = '{\n  "bank_url": "https://your-bank-url.de/fints30",\n  "bank_code": "12030000",\n  "bank_username": "your_username",\n  "bank_password": "your_password",\n  "bank_2fa": "900",\n  "firefly_url": "http://localhost:8080",\n  "firefly_access_token": "your_token",\n  "description_regex_match": "",\n  "description_regex_replace": "",\n  "debug": false\n}';
-        document.getElementById('configForm').style.display = 'block';
-        document.getElementById('configFilePath').value = 'data/configurations/new_config.json';
-        validateJson();
-    }
-    
-    function resetConfigForm() {
-        document.getElementById('configForm').reset();
-        document.getElementById('configJsonInput').value = '';
-        document.getElementById('configFilePath').value = '';
-        document.getElementById('configForm').style.display = 'none';
-        document.getElementById('configSelector').style.display = 'none';
-    }
-    
-    document.addEventListener('DOMContentLoaded', function() {
-        const configForm = document.getElementById('configForm');
-        if (configForm) {
-            configForm.addEventListener('submit', function(e) {
-                e.preventDefault();
-                
-                const formData = new FormData(this);
-                const saveBtn = document.getElementById('saveConfigBtn');
-                
-                saveBtn.disabled = true;
-                saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
-                
-                fetch('/save-config', {
-                    method: 'POST',
-                    body: formData
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        alert('Configuration saved successfully!');
-                        if (formData.get('config_file_path')) {
-                            loadConfig(formData.get('config_file_path'));
-                        }
-                    } else {
-                        alert('Error saving configuration: ' + (data.error || 'Unknown error'));
-                    }
-                })
-                .catch(error => {
-                    console.error('Error:', error);
-                    alert('Error saving configuration');
-                })
-                .finally(() => {
-                    saveBtn.disabled = false;
-                    saveBtn.innerHTML = '<i class="bi bi-save me-1"></i>Save Configuration';
-                });
-            });
-            
-            // Auto-validate on input
-            const jsonInput = document.getElementById('configJsonInput');
-            jsonInput.addEventListener('input', validateJson);
-        }
-    });
+})();
 </script>
 {% endblock %}

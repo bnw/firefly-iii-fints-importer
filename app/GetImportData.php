@@ -110,7 +110,8 @@ function GetImportData()
                 array(
                     'transactions' => $transactions,
                     'next_step' => $next_step,
-                    'skip_transaction_review' => $session->get('skip_transaction_review')
+                    'skip_transaction_review' => $session->get('skip_transaction_review'),
+                    'step_group' => 3,
                 )
             );
         }

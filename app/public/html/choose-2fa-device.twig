@@ -1,63 +1,68 @@
 {% extends 'base.twig' %}
 
-{% block title %}Choose TAN Device{% endblock %}
+{% block title %}TAN device{% endblock %}
 
 {% block content %}
     <div class="card">
-        <div class="card-header">
-            <h2 class="h5 mb-0">
-                <i class="bi bi-phone-portrait-fill me-2"></i>
-                Choose TAN Device
-            </h2>
+        <div class="card-head">
+            <div class="ico">📱</div>
+            <div>
+                <h2>Choose TAN device</h2>
+                <p>Your bank needs a second factor to log in.</p>
+            </div>
         </div>
         <div class="card-body">
-            {% if auto_skip_form %}
-                <div class="alert alert-info" role="alert">
-                    <i class="bi bi-info-circle me-2"></i>
-                    Only one TAN device is available.
-                </div>
-                {{ macros.skip_form() }}
+            {% if auto_skip_form|default(auto_submit_form_via_js|default(false)) %}
+                <div class="alert alert-info">Only one TAN device is available — continuing automatically in 3&nbsp;s.</div>
             {% endif %}
 
             <form name="next-form" action="." method="post" id="tanForm">
                 <input type="hidden" name="step" value="{{ next_step }}">
-                
-                <div class="mb-4">
-                    <h5 class="h6 mb-3">
-                        <i class="bi bi-devices me-2"></i>
-                        Available TAN Devices
-                    </h5>
-                    
-                    <div class="list-group mb-3">
-                        {% for device in devices %}
-                            <label class="list-group-item d-flex align-items-center">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="radio" 
-                                           name="bank_2fa_device" 
-                                           value="{{ device.getName() }}" 
-                                           id="device_{{ loop.index }}"
-                                           {% if loop.first %}checked{% endif %}>
-                                    <label class="form-check-label" for="device_{{ loop.index }}">
-                                        <strong>{{ device.getName() }}</strong>
-                                    </label>
-                                </div>
-                            </label>
-                        {% endfor %}
-                    </div>
-                    
-                    <div class="form-text mb-3">
-                        <i class="bi bi-info-circle me-1"></i>
-                        Select the TAN device you wish to use for authentication.
-                    </div>
+                <input type="hidden" name="bank_2fa_device" value="{{ devices|first.getName()|default('') }}">
+
+                <div class="opt-list">
+                    {% for device in devices %}
+                        <label class="opt {% if loop.first %}sel{% endif %}">
+                            <input type="radio" name="bank_2fa_device" value="{{ device.getName() }}" {% if loop.first %}checked{% endif %} data-dev>
+                            <div>
+                                <div class="t">{{ device.getName() }}</div>
+                                {% if device.getPhoneNumber() %}<div class="s muted">{{ device.getPhoneNumber() }}</div>{% endif %}
+                            </div>
+                        </label>
+                    {% endfor %}
                 </div>
 
-                <div class="d-grid gap-2">
-                    <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-arrow-right-circle me-1"></i>
-                        Continue
-                    </button>
+                <div class="row2 mt-2">
+                    <a href="." class="btn btn-ghost btn-block" data-goback>← Back</a>
+                    <button type="submit" class="btn btn-primary btn-block">Continue →</button>
                 </div>
             </form>
         </div>
     </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const form = document.getElementById('tanForm');
+    if (!form) return;
+
+    const radios = form.querySelectorAll('input[name="bank_2fa_device"]');
+    radios.forEach(r => r.addEventListener('change', function () {
+        form.querySelector('input[type=hidden][name=bank_2fa_device]').value = this.value;
+        form.querySelectorAll('.opt').forEach(o => o.classList.remove('sel'));
+        this.closest('.opt').classList.add('sel');
+    }));
+
+    document.querySelectorAll('[data-goback]').forEach(a => a.addEventListener('click', e => {
+        e.preventDefault();
+        history.back();
+    }));
+
+    const auto = {{ auto_skip_form|default(auto_submit_form_via_js|default(false)) ? 'true' : 'false' }};
+    if (auto) {
+        setTimeout(() => form.submit(), 3000);
+    }
+})();
+</script>
 {% endblock %}

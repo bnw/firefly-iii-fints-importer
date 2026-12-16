@@ -1,27 +1,45 @@
 {% extends 'base.twig' %}
 
-{% block title %}Enter TAN{% endblock %}
+{% block title %}TAN required{% endblock %}
 
 {% block content %}
-    <h1>Enter TAN</h1>
-    <p>The bank requested a TAN, asking:</p>
-    <pre>{{ challenge }}</pre>
-    {% if device %}
-        <p>Please use this device:</p>
-        <pre>{{ device }}</pre>
-    {% endif %}
-    {% if challenge_image_src %}
-        <p><img src="{{ challenge_image_src|raw }}" alt="Challenge Image"></p>
-    {% endif %}
-
-    <form action="." method="post">
-        <input type="hidden" name="step" value="{{ next_step }}">
-        {% if not is_decoupled_tan_mode %}
-        <div class="form-group">
-            <label for="tan">TAN</label>
-            <input class="form-control" id="tan" name="tan" required style="font-family:monospace;">
+    <div class="card">
+        <div class="card-head">
+            <div class="ico">🔐</div>
+            <div>
+                <h2>Enter TAN</h2>
+                <p>Your bank requested a transaction authentication number.</p>
+            </div>
         </div>
-        {% endif %}
-        <button type="submit" class="btn btn-primary">Submit</button>
-    </form>
+        <div class="card-body">
+            {% if challenge %}
+                <div class="alert alert-info pre-wrap">{{ challenge }}</div>
+            {% endif %}
+            {% if device %}
+                <p class="small"><span class="muted">Device:</span> <strong>{{ device }}</strong></p>
+            {% endif %}
+            {% if challenge_image_src %}
+                <img class="challenge-img" src="{{ challenge_image_src|raw }}" alt="TAN challenge image">
+            {% endif %}
+
+            <form action="." method="post">
+                <input type="hidden" name="step" value="{{ next_step }}">
+                {% if not is_decoupled_tan_mode|default(false) %}
+                    <div class="field mt-1">
+                        <label>TAN</label>
+                        <input type="text" class="text-mono" id="tan" name="tan" required autofocus
+                               style="letter-spacing: .15em; text-transform: uppercase;" maxlength="32">
+                    </div>
+                {% else %}
+                    <div class="alert alert-info">
+                        This TAN mode is decoupled (e.g. TAN app): confirm the transaction on your device, then come back and retry — the app polls automatically.
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Retry / continue</button>
+                {% endif %}
+                {% if not is_decoupled_tan_mode|default(false) %}
+                    <button type="submit" class="btn btn-primary btn-block mt-1">Submit TAN</button>
+                {% endif %}
+            </form>
+        </div>
+    </div>
 {% endblock %}

@@ -1,146 +1,66 @@
 {% extends 'base.twig' %}
 
-{% import 'macros.twig' as macros %}
-
-{% block title %}Review Transactions{% endblock %}
+{% block title %}Review transactions{% endblock %}
 
 {% block content %}
+    {% set sorted = transactions|sort((a, b) => b.getValutaDate() <=> a.getValutaDate()) %}
+    {% set credits = transactions|filter(t => t.getCreditDebit() == t.CD_CREDIT) %}
+    {% set total_credit = credits|map(t => t.getAmount())|reduce(~) %}
+    {% set total_debit = transactions|filter(t => t.getCreditDebit() == t.CD_DEBIT)|map(t => t.getAmount())|reduce(~) %}
+
     <div class="card">
-        <div class="card-header">
-            <h2 class="h5 mb-0">
-                <i class="bi bi-list-check me-2"></i>
-                Review Transactions
-            </h2>
+        <div class="card-head">
+            <div class="ico">🧾</div>
+            <div>
+                <h2>Review transactions</h2>
+                <p>{{ transactions|length }} transactions found — check them before importing.</p>
+            </div>
         </div>
         <div class="card-body">
             {% if skip_transaction_review %}
-                <div class="alert alert-info" role="alert">
-                    <i class="bi bi-info-circle me-2"></i>
-                    Transaction review was skipped via configuration.
-                </div>
-                {{ macros.skip_form() }}
+                <div class="alert alert-info">Transaction review is skipped in the configuration — continuing automatically.</div>
             {% endif %}
 
-            <p class="text-muted mb-4">
-                Please review the following transactions before importing to Firefly III.
-                <br>
-                <small class="text-warning">
-                    <i class="bi bi-exclamation-triangle me-1"></i>
-                    Note: In January 2026 the importer was updated. Depending on your bank, 
-                    transactions might now be imported in a slightly different format. 
-                    This may interfere with Firefly's duplicate detection and can lead to 
-                    duplicate transactions if you have already imported transactions before the update.
-                </small>
-            </p>
+            {% if transactions|length > 0 %}
+                <div class="row2 mb-2">
+                    <div class="center p-1">
+                        <div class="faint small">In</div>
+                        <div class="amt credit text-mono">{{ total_credit|number_format(2) }} €</div>
+                        <div class="faint small">{{ credits|length }} credits</div>
+                    </div>
+                    <div class="center p-1">
+                        <div class="faint small">Out</div>
+                        <div class="amt debit text-mono">{{ total_debit|number_format(2) }} €</div>
+                        <div class="faint small">{{ transactions|length - credits|length }} debits</div>
+                    </div>
+                </div>
+
+                <div style="max-height: 380px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem;">
+                    {% for t in sorted %}
+                        {% set is_credit = t.getCreditDebit() == t.CD_CREDIT %}
+                        <div class="tx">
+                            <span class="amt {{ is_credit ? 'credit' : 'debit' }}">
+                                {{ is_credit ? '+' : '−' }}{{ t.getAmount()|number_format(2) }}
+                            </span>
+                            <div class="meta">
+                                <div class="name">{{ t.getName() }}</div>
+                                <div class="desc">{{ t.getMainDescription() }}{% if t.getDescription1() %} · {{ t.getDescription1() }}{% endif %}</div>
+                            </div>
+                            <span class="date">{{ t.getValutaDate() ? t.getValutaDate()|date('Y-m-d') : '' }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="alert alert-warn">No transactions found for the selected date range. Widen the range or try again.</div>
+            {% endif %}
 
             <form name="next-form" action="." method="post" id="importForm">
                 <input type="hidden" name="step" value="{{ next_step }}">
-                
-                {% if transactions|length > 0 %}
-                    <div class="mb-4">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h5 class="h6 mb-0">
-                                <i class="bi bi-credit-card me-1"></i>
-                                {{ transactions|length }} Transaction{{ transactions|length > 1 ? 's' : '' }}
-                            </h5>
-                            <div class="btn-group btn-group-sm" role="group">
-                                <button type="button" class="btn btn-outline-secondary" id="expandAllBtn" disabled>
-                                    <i class="bi bi-arrows-angle-expand me-1"></i>Expand All
-                                </button>
-                                <button type="button" class="btn btn-outline-secondary" id="collapseAllBtn" disabled>
-                                    <i class="bi bi-arrows-angle-contract me-1"></i>Collapse All
-                                </button>
-                            </div>
-                        </div>
-                        
-                        <div class="accordion" id="transactionsAccordion">
-                            {% for transaction in transactions %}
-                                <div class="accordion-item mb-2">
-                                    <h2 class="accordion-header" id="heading{{ loop.index }}">
-                                        <button class="accordion-button {% if loop.first %}collapsed{% endif %}" 
-                                                type="button" 
-                                                data-bs-toggle="collapse" 
-                                                data-bs-target="#transaction{{ loop.index }}" 
-                                                aria-expanded="false" 
-                                                aria-controls="transaction{{ loop.index }}">
-                                            <div class="d-flex w-100 justify-content-between align-items-center">
-                                                <div class="d-flex align-items-center">
-                                                    <span class="badge {% if transaction.getCreditDebit == 'credit' %}bg-success{% else %}bg-danger{% endif %} me-2">
-                                                        {% if transaction.getCreditDebit == 'credit' %}
-                                                            <i class="bi bi-arrow-down-left"></i>
-                                                        {% else %}
-                                                            <i class="bi bi-arrow-up-right"></i>
-                                                        {% endif %}
-                                                    </span>
-                                                    <strong>
-                                                        {% if transaction.getCreditDebit == 'debit' %}-{% endif %}{{ transaction.getAmount() }}&euro;
-                                                    </strong>
-                                                    <span class="ms-2 text-muted">
-                                                        {% if transaction.getCreditDebit == 'debit' %}to{% else %}from{% endif %}
-                                                        {{ transaction.getName() }}
-                                                    </span>
-                                                </div>
-                                                <div class="text-end">
-                                                    {% if transaction.getDate() %}
-                                                        <small class="text-muted">{{ transaction.getDate()|date('d.m.Y') }}</small>
-                                                    {% endif %}
-                                                </div>
-                                            </div>
-                                        </button>
-                                    </h2>
-                                    <div id="transaction{{ loop.index }}" 
-                                         class="accordion-collapse collapse {% if loop.first %}show{% endif %}" 
-                                         aria-labelledby="heading{{ loop.index }}" 
-                                         data-bs-parent="#transactionsAccordion">
-                                        <div class="accordion-body">
-                                            <div class="row mb-3">
-                                                <div class="col-md-6">
-                                                    <strong>Main Description:</strong>
-                                                    <p class="mb-2">{{ transaction.getMainDescription() }}</p>
-                                                </div>
-                                                <div class="col-md-6">
-                                                    {% if transaction.getStructuredDescription().ABWA is defined %}
-                                                        <strong>Reference:</strong>
-                                                        <p class="mb-2">{{ transaction.getStructuredDescription()['ABWA'] }}</p>
-                                                    {% endif %}
-                                                </div>
-                                            </div>
-                                            
-                                            {% if transaction.getApplicantName() %}
-                                                <div class="mb-2">
-                                                    <strong>Applicant:</strong>
-                                                    <p class="mb-2">{{ transaction.getApplicantName() }}</p>
-                                                </div>
-                                            {% endif %}
-                                            
-                                            {% if transaction.getPurpose() %}
-                                                <div class="mb-2">
-                                                    <strong>Purpose:</strong>
-                                                    <p class="mb-2">{{ transaction.getPurpose() }}</p>
-                                                </div>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                {% else %}
-                    <div class="alert alert-warning" role="alert">
-                        <i class="bi bi-exclamation-triangle me-2"></i>
-                        No transactions found for the selected date range.
-                    </div>
-                {% endif %}
-
-                <div class="d-grid gap-2">
-                    <button type="submit" class="btn btn-success" id="importButton">
-                        <i class="bi bi-upload me-1"></i>
-                        Import to Firefly III
+                <div class="row2 mt-2">
+                    <a href="/" class="btn btn-ghost btn-block">Cancel</a>
+                    <button type="submit" class="btn {{ transactions|length > 0 ? 'btn-success' : 'btn-ghost' }} btn-block" {% if transactions|length == 0 %}disabled{% endif %}>
+                        {{ transactions|length > 0 ? 'Import ' ~ transactions|length ~ ' to Firefly III →' : 'Nothing to import' }}
                     </button>
-                    <a href="/" class="btn btn-outline-secondary">
-                        <i class="bi bi-x-circle me-1"></i>
-                        Cancel
-                    </a>
                 </div>
             </form>
         </div>
@@ -149,50 +69,20 @@
 
 {% block extra_js %}
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const accordion = document.getElementById('transactionsAccordion');
-        const expandAllBtn = document.getElementById('expandAllBtn');
-        const collapseAllBtn = document.getElementById('collapseAllBtn');
-        
-        if (accordion && expandAllBtn && collapseAllBtn) {
-            const buttons = accordion.querySelectorAll('.accordion-button');
-            
-            expandAllBtn.addEventListener('click', function() {
-                buttons.forEach(btn => {
-                    if (btn.getAttribute('aria-expanded') === 'false') {
-                        btn.click();
-                    }
-                });
-            });
-            
-            collapseAllBtn.addEventListener('click', function() {
-                buttons.forEach(btn => {
-                    if (btn.getAttribute('aria-expanded') === 'true') {
-                        btn.click();
-                    }
-                });
-            });
-            
-            // Enable buttons when accordion is ready
-            expandAllBtn.disabled = false;
-            collapseAllBtn.disabled = false;
-        }
-        
-        // Confirm import
-        const importForm = document.getElementById('importForm');
-        const importButton = document.getElementById('importButton');
-        
-        if (importForm && importButton) {
-            importForm.addEventListener('submit', function(e) {
-                if (!confirm('Import these transactions to Firefly III?')) {
-                    e.preventDefault();
-                    return false;
-                }
-                
-                importButton.disabled = true;
-                importButton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Importing...';
-            });
+(function () {
+    const form = document.getElementById('importForm');
+    if (!form) return;
+
+    const skip = {{ skip_transaction_review ? 'true' : 'false' }};
+    if (skip) {
+        form.submit();
+        return;
+    }
+    form.addEventListener('submit', function (e) {
+        if (!confirm('Import these transactions to Firefly III?')) {
+            e.preventDefault();
         }
     });
+})();
 </script>
 {% endblock %}

@@ -1,22 +1,44 @@
 {
+  "name": "benkl/firefly-iii-fints-importer",
+  "description": "Import bank transactions from FinTS/HBCI banks into Firefly III",
+  "license": "MIT",
+  "type": "project",
   "require": {
-    "php": "^8.4",
-    "nemiah/php-fints": "dev-master",
-    "twig/twig": "^3.0",
-    "symfony/http-foundation": "^5.0",
-    "myclabs/php-enum": "^1.7",
-    "firefly-iii/api-support-classes": "dev-main",
-    "phpseclib/bcmath_compat": "*",
+    "php": ">=8.3",
+    "ext-curl": "*",
+    "ext-dom": "*",
+    "ext-xml": "*",
+    "ext-mbstring": "*",
+    "ext-bcmath": "*",
     "ext-json": "*",
+    "nemiah/php-fints": "^4.2.0",
+    "firefly-iii/api-support-classes": "dev-main",
+    "genkgo/camt": "^2.0",
     "globalcitizen/php-iban": "^4.2",
-    "genkgo/camt": "^2.0"
+    "symfony/http-foundation": "^8.1",
+    "twig/twig": "^3.22",
+    "myclabs/php-enum": "^1.8",
+    "phpseclib/bcmath_compat": "^2.0"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^9.5"
   },
   "autoload": {
     "psr-4": {
       "App\\": "app/"
     }
   },
-  "require-dev": {
-    "phpunit/phpunit": "^9.5"
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit"
+  },
+  "config": {
+    "platform": {
+      "php": "8.5.0"
+    }
   }
 }

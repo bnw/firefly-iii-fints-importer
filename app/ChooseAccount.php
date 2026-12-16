@@ -114,7 +114,8 @@ function ChooseAccount()
                     'bank_account_iban' => $requested_bank_iban,
                     'bank_account_index' => $requested_bank_index,
                     'firefly_account_id' => $requested_firefly_id,
-                    'auto_submit_form_via_js' => $can_be_automated
+                    'auto_submit_form_via_js' => $can_be_automated,
+                    'step_group' => 2,
                 )
             );
         } else {
