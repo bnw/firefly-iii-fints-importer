@@ -34,7 +34,7 @@
                     <label>Import into Firefly III</label>
                     <select name="firefly_account">
                         {% for acc in firefly_accounts %}
-                            <option value="{{ acc.id }}" {% if acc.id|string == firefly_account_id|default('') %}selected{% endif %}>
+                            <option value="{{ acc.id }}" {% if firefly_account_id is not null and acc.id|default(null) == firefly_account_id %}selected{% endif %}>
                                 {{ acc.attributes.name }}{% if acc.attributes.iban %} · {{ acc.attributes.iban }}{% endif %}
                             </option>
                         {% endfor %}
