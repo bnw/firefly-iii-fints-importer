@@ -5,8 +5,6 @@
 {% block content %}
     {% set sorted = transactions|sort((a, b) => b.getValutaDate() <=> a.getValutaDate()) %}
     {% set credits = transactions|filter(t => t.getCreditDebit() == t.CD_CREDIT) %}
-    {% set total_credit = credits|map(t => t.getAmount()|default(0))|reduce(0, (carry, amount) => carry + amount) %}
-    {% set total_debit = transactions|filter(t => t.getCreditDebit() == t.CD_DEBIT)|map(t => t.getAmount()|default(0))|reduce(0, (carry, amount) => carry + amount) %}
 
     <div class="card">
         <div class="card-head">
@@ -25,12 +23,12 @@
                 <div class="row2 mb-2">
                     <div class="center p-1">
                         <div class="faint small">In</div>
-                        <div class="amt credit text-mono">{{ total_credit|number_format(2) }} €</div>
+                        <div class="amt credit text-mono">{{ total_credit|default(0)|number_format(2) }} €</div>
                         <div class="faint small">{{ credits|length }} credits</div>
                     </div>
                     <div class="center p-1">
                         <div class="faint small">Out</div>
-                        <div class="amt debit text-mono">{{ total_debit|number_format(2) }} €</div>
+                        <div class="amt debit text-mono">{{ total_debit|default(0)|number_format(2) }} €</div>
                         <div class="faint small">{{ transactions|length - credits|length }} debits</div>
                     </div>
                 </div>

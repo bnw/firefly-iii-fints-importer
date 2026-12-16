@@ -1,0 +1,1 @@
+{"description_regex_match":"\/^(\u00dcbertrag \\\/ \u00dcberweisung|Lastschrift \\\/ Belastung)(.*)(END-TO-END-REF.*|Karte.*|KFN.*)(Ref\\..*)$\/mi","description_regex_replace":"$2 [$1 | $3 | $4]"}
