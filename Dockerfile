@@ -11,11 +11,24 @@
 FROM php:8.4-apache
 
 # System dependencies + PHP extensions the importer needs.
+#
+# The base php:8.4-apache image ships curl + dom + xml prebuilt, but
+# mbstring / bcmath / intl are NOT prebuilt — docker-php-ext-install falls
+# back to pecl, which compiles from source and therefore needs a C toolchain
+# (gcc, make) plus the lib* dev packages that provide the headers.
+# libicu-dev is required for intl. Without these the pecl build step fails
+# with "pecl package 'mbstring' requires php-pear and phpize" and exits 1.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         curl \
+        gcc \
+        g++ \
+        make \
+        autoconf \
+        libicu-dev \
         libcurl4-openssl-dev \
         libzip-dev \
         libxml2-dev \
+        zlib1g-dev \
         unzip \
     && docker-php-ext-install -j"$(nproc)" \
         curl mbstring xml dom zip bcmath intl \
