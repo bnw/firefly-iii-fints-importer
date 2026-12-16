@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Step;
+use App\StepFunction;
 
 // Load environment variables
 $envFile = __DIR__ . '/../.env';
@@ -138,6 +139,21 @@ if (($_SERVER['REQUEST_URI'] ?? '') === '/health') {
 // Main application
 // ---------------------------------------------------------------------------
 require_once __DIR__ . '/../vendor/autoload.php';
+
+// Step functions are plain PHP functions in the App\StepFunction namespace.
+// PSR-4 autoloading only loads *class* files, so we require each step file
+// explicitly to register its top-level function into that namespace.
+foreach ([
+    'Setup',
+    'CollectData',
+    'Choose2FADevice',
+    'Login',
+    'ChooseAccount',
+    'GetImportData',
+    'RunImportBatched',
+] as $stepFile) {
+    require_once __DIR__ . '/' . $stepFile . '.php';
+}
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
