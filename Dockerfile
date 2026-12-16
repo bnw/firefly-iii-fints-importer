@@ -1,16 +1,18 @@
 # syntax=docker/dockerfile:1
 #
 # Firefly III FinTS Importer — production image.
-# PHP 8.5 + Apache, modernized UI, clean composer install.
 #
-# Build:  docker build -t firefly-fints-importer .
-# Run:    docker run -p 8080:80 -v ./data:/opt/fints/firefly-iii-fints-importer/data \
-#            -e LOG_LEVEL=info firefly-fints-importer
+# PHP 8.4 + Apache. (8.5 crashed in practice; bump the tag back once the
+# remaining 8.5 issues are sorted — nothing here is 8.4-specific.)
 #
-FROM php:8.5-apache
+# Build:  docker compose up -d --build
+# Run:    http://localhost:8080  (health: /health)
+#
+FROM php:8.4-apache
 
 # System dependencies + PHP extensions the importer needs.
 RUN apt-get update && apt-get install -y --no-install-recommends \
+        curl \
         libcurl4-openssl-dev \
         libzip-dev \
         libxml2-dev \
@@ -28,17 +30,36 @@ WORKDIR /opt/fints/firefly-iii-fints-importer
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress
 
-# Application code + a writable dir for the Twig cache.
+# Application code + writable dirs (Twig cache, configurations).
 COPY app/  ./app/
 COPY data/ ./data/
-RUN mkdir -p var app/configurations && chown -R www-data:www-data /opt/fints/firefly-iii-fints-importer
+RUN mkdir -p var app/configurations data/configurations \
+    && chown -R www-data:www-data /opt/fints/firefly-iii-fints-importer
 
-# Apache: enable mod_rewrite and security headers.
-RUN a2enmod rewrite headers
+# Point Apache at the app. The stock image serves /var/www/html, which is
+# empty — that's where the 403 Forbidden came from. index.php is the single
+# entry point and routes /api/*, /save-config and /health itself, so rewrite
+# every non-file URL through it.
+RUN a2enmod rewrite headers \
+    && { \
+        echo '<VirtualHost *:80>'; \
+        echo '    DocumentRoot /opt/fints/firefly-iii-fints-importer/app'; \
+        echo '    <Directory /opt/fints/firefly-iii-fints-importer/app>'; \
+        echo '        Options -Indexes +FollowSymLinks'; \
+        echo '        AllowOverride All'; \
+        echo '        Require all granted'; \
+        echo '        RewriteEngine On'; \
+        echo '        RewriteCond %{REQUEST_FILENAME} !-f'; \
+        echo '        RewriteRule ^ index.php [QSA,L]'; \
+        echo '    </Directory>'; \
+        echo '    ErrorLog ${APACHE_LOG_DIR}/error.log'; \
+        echo '    CustomLog ${APACHE_LOG_DIR}/access.log combined'; \
+        echo '</VirtualHost>'; \
+    } > /etc/apache2/sites-available/000-default.conf
 
 EXPOSE 80
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -fs http://localhost/health || exit 1
 
 CMD ["apache2-foreground"]

@@ -97,10 +97,9 @@ class TransactionsToFireflySender
         }
 
         if (!empty($regex_match) && !empty($regex_replace) && !empty($description)) {
-            $result = preg_replace($regex_match, $regex_replace, $description);
-            if ($result !== null) {
-                $description = $result;
-            }
+            // preg_replace returns null when the pattern fails to compile —
+            // the null check below then raises a descriptive exception.
+            $description = preg_replace($regex_match, $regex_replace, $description);
         }
 
         if($description == null) {
