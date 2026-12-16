@@ -23,32 +23,20 @@ FROM php:8.4-apache
 # mismatch") on a single .deb is a real thing with Debian mirrors, and the
 # retry + fix-missing lets a stale/corrupt mirror package recover without
 # failing the whole build.
+#
+# NOTE: each apt-get sub-command gets its own RUN line so a parse failure
+# (e.g. a backslash eaten by an editor) is isolated to a single line instead
+# of cascading through the whole RUN.
 RUN (apt-get update && apt-get install -y --no-install-recommends --fix-missing \
-        curl \
-        gcc \
-        g++ \
-        make \
-        autoconf \
-        libicu-dev \
-        libcurl4-openssl-dev \
-        libzip-dev \
-        libxml2-dev \
-        zlib1g-dev \
+        curl gcc g++ make autoconf \
+        libicu-dev libcurl4-openssl-dev libzip-dev libxml2-dev zlib1g-dev \
         unzip \
     ) || (apt-get update && apt-get install -y --no-install-recommends --fix-missing \
-        curl \
-        gcc \
-        g++ \
-        make \
-        autoconf \
-        libicu-dev \
-        libcurl4-openssl-dev \
-        libzip-dev \
-        libxml2-dev \
-        zlib1g-dev \
+        curl gcc g++ make autoconf \
+        libicu-dev libcurl4-openssl-dev libzip-dev libxml2-dev zlib1g-dev \
         unzip \
     )
-    && docker-php-ext-install -j"$(nproc)" \
+RUN docker-php-ext-install -j"$(nproc)" \
         curl mbstring xml dom zip bcmath intl \
     && rm -rf /var/lib/apt/lists/*
 
