@@ -50,8 +50,11 @@ function RunImportWithJS()
     if ($num_transactions_processed >= count($transactions)) {
         // Auto-update the active config file with the latest FinTS persistence
         // string so the next import starts faster (no re-login handshake).
-        $persist = $session->get('fints_persistence', '');
-        $persistence_b64 = $persist ? base64_encode($persist) : '';
+        // The post-login persistence string is stored under 'persistedFints'
+        // (set by Login/ChooseAccount/GetImportData); 'fints_persistence' is the
+        // pre-login bootstrap value, so prefer persistedFints.
+        $persist = $session->get('persistedFints', '') ?: $session->get('fints_persistence', '');
+        $persistence_b64 = is_string($persist) ? base64_encode($persist) : '';
         $active_config_path = $session->get('active_config_path', '');
         if ($persistence_b64 && $active_config_path) {
             $real = realpath(__DIR__ . '/../' . $active_config_path);

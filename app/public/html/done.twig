@@ -35,22 +35,9 @@
                 <div class="alert alert-ok">All transactions were accepted by Firefly III. 🎉</div>
             {% endif %}
 
-            {% if fints_persistence is defined and fints_persistence %}
-                <hr class="divider">
-                <div class="field" style="margin-bottom:0">
-                    <label>FinTS persistence string</label>
-                    {% if config_updated|default(false) %}
-                        <div class="alert alert-ok">
-                            &check; Automatically updated <code>{{ active_config_name }}</code> with the latest persistence string.
-                            Future imports will start faster.
-                        </div>
-                    {% else %}
-                        <div class="row2">
-                            <input type="text" class="text-mono small" id="persistenceString" value="{{ fints_persistence }}" readonly>
-                            <button type="button" class="btn btn-sm" id="copy-persistence">Copy</button>
-                        </div>
-                        <div class="hint">Add this value as <code>bank_fints_persistence</code> to your configuration to speed up future logins.</div>
-                    {% endif %}
+            {% if config_updated|default(false) %}
+                <div class="alert alert-ok">
+                    &check; Saved your login state to <code>{{ active_config_name }}</code> — future imports will start faster.
                 </div>
             {% endif %}
 
@@ -62,23 +49,4 @@
     </div>
 {% endblock %}
 
-{% block extra_js %}
-<script>
-(function () {
-    const btn = document.getElementById('copy-persistence');
-    if (!btn) return;
-    btn.addEventListener('click', async function () {
-        const el = document.getElementById('persistenceString');
-        try {
-            await navigator.clipboard.writeText(el.value);
-            const old = btn.textContent;
-            btn.textContent = 'Copied ✓';
-            setTimeout(() => btn.textContent = old, 1500);
-        } catch (e) {
-            el.select();
-            document.execCommand('copy');
-        }
-    });
-})();
-</script>
-{% endblock %}
+{% block extra_js %}{% endblock %}
