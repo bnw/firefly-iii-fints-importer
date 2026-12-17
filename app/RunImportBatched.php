@@ -61,19 +61,22 @@ function RunImportWithJS()
         $active_config_path = $session->get('active_config_path', $session->get('active_config_path_stash', ''));
         $target_rel = $active_config_path; // may be '' (no config selected)
         $config_updated = false;
-        $persistence_changed = false;
         if ($persistence_b64 !== '' && $target_rel !== '') {
             $real = realpath(__DIR__ . '/../' . $target_rel);
             if ($real !== false && is_file($real)) {
                 $cfg = json_decode(file_get_contents($real), true);
                 if (is_array($cfg)) {
                     $old_value = $cfg['bank_fints_persistence'] ?? '';
-                    $persistence_changed = ($old_value !== $persistence_b64);
+                    // Always write the fresh string (the previous one is stale and
+                    // unusable after a new login), but only surface the "saved
+                    // login state" banner when the file was EMPTY before — i.e.
+                    // this is the first time we've ever stored a login state here.
+                    $first_write = ($old_value === '');
                     $cfg['bank_fints_persistence'] = $persistence_b64;
                     $json = json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . chr(10);
                     if (file_put_contents($real, $json) !== false) {
-                        $config_updated = $persistence_changed; // banner only when value actually changed
-                        error_log('Persistence in config: ' . $target_rel . ' (changed=' . ($persistence_changed ? 'yes' : 'no') . ')');
+                        $config_updated = $first_write;
+                        error_log('Persistence written to ' . $target_rel . ' (first_write=' . ($first_write ? 'yes' : 'no') . ')');
                     } else {
                         error_log('FAILED to write persistence to ' . $real);
                     }

@@ -37,7 +37,7 @@
 
             {% if config_updated|default(false) %}
                 <div class="alert alert-ok">
-                    &check; Saved your login state to <code>{{ config_name }}</code> — future imports will start faster.
+                    &check; Stored your login state in <code>{{ config_name }}</code> — future imports will skip the login handshake.
                 </div>
             {% endif %}
 
