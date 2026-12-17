@@ -36,10 +36,6 @@
 
                 <div class="row2 mt-1">
                     <button type="button" class="btn btn-primary btn-block" id="load-config">Load &amp; edit</button>
-                    <form action="." method="get">
-                        <input type="hidden" name="config" id="run-config-input">
-                        <button type="submit" class="btn btn-success btn-block" id="run-config">Run import</button>
-                    </form>
                 </div>
             {% else %}
                 <div class="alert alert-info">No configuration files found yet.</div>
@@ -154,8 +150,6 @@
 (function () {
     const radios = document.querySelectorAll('input[name="config"]');
     const loadBtn = document.getElementById('load-config');
-    const runInput = document.getElementById('run-config-input');
-    const runBtn = document.getElementById('run-config');
 
     function selectedPath() {
         for (const r of radios) if (r.checked) return r.value;
@@ -164,8 +158,6 @@
     function refresh() {
         const p = selectedPath();
         loadBtn.disabled = !p;
-        runBtn.disabled = !p;
-        if (p) { runInput.value = p; runInput.dispatchEvent(new Event('change')); }
     }
     radios.forEach(r => r.addEventListener('change', refresh));
     refresh();
