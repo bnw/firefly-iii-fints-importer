@@ -317,6 +317,28 @@
         @keyframes spin { to { transform: rotate(360deg); } }
         .center { text-align: center; }
         .mt-1 { margin-top: 0.5rem; } .mt-2 { margin-top: 1rem; } .mb-1 { margin-bottom: 0.5rem; } .mb-2 { margin-bottom: 1rem; }
+
+        /* Collapsible section */
+        .collapse-toggle {
+            display: flex; align-items: center; gap: 0.6rem;
+            width: 100%; padding: 0.7rem 0.9rem;
+            background: var(--bg-soft); border: 1px solid var(--border);
+            border-radius: 10px; cursor: pointer; color: var(--text);
+            font-size: 0.88rem; font-weight: 600; font-family: inherit;
+            transition: all 0.15s;
+        }
+        .collapse-toggle:hover { border-color: var(--border-strong); background: var(--card-hover); }
+        .collapse-toggle .chevron {
+            display: inline-block; transition: transform 0.2s;
+            font-size: 0.7rem; color: var(--text-faint);
+        }
+        .collapse-toggle[aria-expanded="true"] .chevron { transform: rotate(90deg); }
+        .collapse-body {
+            overflow: hidden; max-height: 0; opacity: 0;
+            transition: max-height 0.3s ease, opacity 0.25s ease;
+        }
+        .collapse-body.open { max-height: 2000px; opacity: 1; }
+        .collapse-body .field:first-child { margin-top: 0.5rem; }
     </style>
 </head>
 <body>

@@ -51,6 +51,17 @@
                 <input type="hidden" name="data_collect_mode" value="createNewDataset">
                 <input type="hidden" name="step" value="STEP1p5_CHOOSE_2FA_DEVICE">
 
+                {% if files|length == 0 %}
+                    <div class="collapse-body open" id="config-form-body">
+                {% else %}
+                    <button type="button" class="collapse-toggle mt-1" id="config-form-toggle" aria-expanded="false" aria-controls="config-form-body">
+                        <span class="chevron">▶</span>
+                        <span>Bank &amp; Firefly settings</span>
+                        <span class="muted small">({{ files|length }} saved config{{ files|length > 1 ? 's' : '' }} found — collapsed)</span>
+                    </button>
+                    <div class="collapse-body" id="config-form-body">
+                {% endif %}
+
                 <div class="field">
                     <label>Bank</label>
                     <div class="row2">
@@ -119,6 +130,7 @@
                         <input type="text" name="description_regex_replace" value="{{ last_used.description_regex_replace|default('') }}" class="text-mono small" placeholder="e.g. $2 [$1]">
                     </div>
                 </div>
+                </div><!-- /collapse-body -->
 
                 <div class="field mt-1">
                     <label>Save configuration as</label>
@@ -193,6 +205,17 @@
                 loadBtn.disabled = false;
                 loadBtn.innerHTML = 'Load &amp; edit';
             }
+        });
+    }
+
+    // ---- Collapse/expand the form fields ----
+    const toggle = document.getElementById('config-form-toggle');
+    const body = document.getElementById('config-form-body');
+    if (toggle && body) {
+        toggle.addEventListener('click', function () {
+            const expanded = toggle.getAttribute('aria-expanded') === 'true';
+            toggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+            body.classList.toggle('open', !expanded);
         });
     }
 
