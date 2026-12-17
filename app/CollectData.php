@@ -49,9 +49,14 @@ function CollectData()
             $last_used->firefly_account_id = null;
             $last_used->choose_account_from = null;
             $last_used->choose_account_to = null;
-            \App\ConfigurationFactory::save_last_used($last_used);
+            $savedPath = \App\ConfigurationFactory::save_last_used($last_used);
+            if ($savedPath) {
+                Logger::info("Persisted last-used settings to {$savedPath}");
+            } else {
+                Logger::error("Could not persist last-used configuration: no writable directory (data/ or app/configurations)");
+            }
         } catch (\Throwable $e) {
-            Logger::warning("Could not persist last-used configuration: " . $e->getMessage());
+            Logger::error("Could not persist last-used configuration: " . $e->getMessage());
         }
 
         $fin_ts = FinTsFactory::create_from_session($session);

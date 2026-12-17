@@ -48,6 +48,8 @@ function Setup()
         $abs = __DIR__ . '/../../' . $dir;
         if (is_dir($abs)) {
             foreach (scandir($abs) as $file) {
+                // Skip the auto-generated last-used.json — it's not a named config
+                if ($file === 'last-used.json') continue;
                 if ($file !== '.' && $file !== '..' && str_ends_with($file, '.json')) {
                     $files[] = $dir . '/' . $file;
                 }
@@ -58,9 +60,12 @@ function Setup()
     // Pre-fill the "new configuration" form with the last-used settings so
     // they survive across imports (CollectData saves them each run).
     $last_used_json = null;
-    $last_used_path = __DIR__ . '/../../data/configurations/last-used.json';
-    if (file_exists($last_used_path)) {
-        $last_used_json = json_decode(file_get_contents($last_used_path), true);
+    foreach (['data/configurations/last-used.json', 'app/configurations/last-used.json'] as $rel) {
+        $path = __DIR__ . '/../../' . $rel;
+        if (file_exists($path)) {
+            $last_used_json = json_decode(file_get_contents($path), true);
+            break;
+        }
     }
 
     echo $twig->render(

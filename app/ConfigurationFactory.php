@@ -63,15 +63,12 @@ class ConfigurationFactory
 
     /**
      * Persist a Configuration to a JSON file so it survives session invalidation.
-     * The "last used" settings are written to data/configurations/last-used.json,
-     * which the setup screen pre-fills on the next import.
+     * Writes data/configurations/last-used.json (falling back to
+     * app/configurations/last-used.json if data/ is not writable). Returns the
+     * absolute path it wrote to, or null on failure.
      */
-    static function save_last_used(Configuration $configuration): void
+    static function save_last_used(Configuration $configuration): ?string
     {
-        $dir = __DIR__ . '/../../data/configurations';
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0755, true);
-        }
         $data = [
             'bank_username'           => (string)($configuration->bank_username ?? ''),
             'bank_password'           => (string)($configuration->bank_password ?? ''),
@@ -94,7 +91,21 @@ class ConfigurationFactory
                 'to'   => $configuration->choose_account_to,
             ],
         ];
-        file_put_contents($dir . '/last-used.json',
-            json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+
+        // Try data/configurations first (the compose-mounted volume), then app/.
+        foreach (['data/configurations', 'app/configurations'] as $rel) {
+            $dir = __DIR__ . '/../../' . $rel;
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0755, true);
+            }
+            if (is_dir($dir) && is_writable($dir)) {
+                $path = $dir . '/last-used.json';
+                if (@file_put_contents($path, $json) !== false) {
+                    return $path;
+                }
+            }
+        }
+        return null;
     }
 }

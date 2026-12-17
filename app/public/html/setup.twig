@@ -8,10 +8,16 @@
             <div class="ico">⚙️</div>
             <div>
                 <h2>Start an import</h2>
-                <p>Pick a saved configuration or create a new one.</p>
+                <p>Your last settings are pre-filled below. Or pick a saved configuration.</p>
             </div>
         </div>
         <div class="card-body">
+            {% if last_used is not empty and (last_used.bank_url|default('') != '') %}
+                <div class="alert alert-ok">
+                    ✅ Your settings from the last import are pre-filled below. Just review and press “Save &amp; start import”.
+                </div>
+            {% endif %}
+
             {% if files|length > 0 %}
                 <div class="field">
                     <label>Saved configurations</label>

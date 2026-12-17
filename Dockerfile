@@ -57,6 +57,13 @@ COPY data/ ./data/
 RUN mkdir -p var app/configurations data/configurations \
     && chown -R www-data:www-data /opt/fints/firefly-iii-fints-importer
 
+# Runtime entrypoint: the compose bind-mount on data/configurations overrides
+# the build-time chown (the host dir may be root/1000-owned), so fix ownership
+# of the config volumes each container start before Apache begins.
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+
 # Point Apache at the app. The stock image serves /var/www/html, which is
 # empty — that's where the 403 Forbidden came from. index.php is the single
 # entry point and routes /api/*, /save-config and /health itself, so rewrite
