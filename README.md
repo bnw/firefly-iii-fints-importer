@@ -97,9 +97,6 @@ composer install
 php -S 0.0.0.0:8080 app/index.php
 ```
 
-The `package.json` / Vite tooling is legacy from an earlier front-end experiment and is
-not needed to run the PHP app.
-
 ## License
 
 MIT — see [LICENSE](LICENSE).
