@@ -112,7 +112,8 @@ function RunImportWithJS()
                 'total_num_transactions' => count($transactions),
                 'fints_persistence' => $persistence_b64,
                 'config_updated' => $config_updated,
-                'active_config_name' => basename($target_rel),
+                'config_name' => basename($target_rel),
+                'config_is_fallback' => ($target_rel === 'data/configurations/last-used.json'),
             )
         );
         $session->invalidate();
