@@ -1,22 +1,52 @@
 {% extends 'base.twig' %}
 
-{% block title %}Import in progress...{% endblock %}
+{% block title %}Importing…{% endblock %}
 
 {% block content %}
-    <h1>Import in progress...</h1>
-    
-    <p>
-    <progress value="{{num_transactions_processed}}" max="{{ total_num_transactions }}"></progress><br>
-    {{num_transactions_processed}} of {{ total_num_transactions }} transactions have been sent to FireflyIII.
-    </p>
+    <div class="card">
+        <div class="card-head">
+            <div class="ico">⏳</div>
+            <div>
+                <h2>Import in progress</h2>
+                <p>Sending transactions to Firefly III in small batches.</p>
+            </div>
+        </div>
+        <div class="card-body">
+            {% set pct = (num_transactions_processed / total_num_transactions * 100)|round|default(0) %}
+            <div class="mb-1">
+                <div class="bar"><i style="width: {{ pct }}%"></i></div>
+                <div class="small muted mt-1 text-mono">{{ num_transactions_processed }} / {{ total_num_transactions }} processed</div>
+            </div>
 
-    <form action="." method="post" id="continue-form">
-        <input type="hidden" name="step" value="{{ next_step }}">
-        <button id="continue-button" type="submit" class="btn btn-primary">Continue import</button>
-    </form>
-    
-    <script>
-        document.getElementById("continue-button").disabled = true; 
-        document.getElementById("continue-form").submit(); 
-    </script>
+            <form name="next-form" action="." method="post" id="continueForm" data-auto={{ '1' }}>
+                <input type="hidden" name="step" value="{{ next_step }}">
+                {% set is_done = num_transactions_processed >= total_num_transactions %}
+                <div class="row2 mt-1">
+                    {% if is_done %}
+                        <span class="faint small center">All batches sent — finishing up…</span>
+                    {% else %}
+                        <a href="." class="btn btn-ghost btn-block">Pause &amp; stay here</a>
+                        <button type="submit" class="btn btn-primary btn-block">Continue →</button>
+                    {% endif %}
+                </div>
+            </form>
+
+            <p class="small faint mt-2 center">{% if num_transactions_processed < total_num_transactions %}The import continues automatically in 4&nbsp;s — or click “Continue”.{% else %}Redirecting to the summary shortly…{% endif %}</p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const form = document.getElementById('continueForm');
+    if (!form) return;
+    const auto = form.dataset.auto === '1';
+    const isDone = form.querySelector('.faint') && form.querySelector('.faint').textContent.includes('finishing up');
+    if (auto) {
+        // 4s while batches remain; finish up faster when all are sent.
+        setTimeout(() => form.submit(), isDone ? 1500 : 4000);
+    }
+})();
+</script>
 {% endblock %}

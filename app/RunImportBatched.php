@@ -48,12 +48,63 @@ function RunImportWithJS()
     $num_transactions_processed  = $session->get('num_transactions_processed');
     $import_messages             = unserialize($session->get('import_messages'));
     if ($num_transactions_processed >= count($transactions)) {
+        // Auto-update the active config file with the latest FinTS persistence
+        // string so the next import starts faster (no re-login handshake).
+        // The post-login persistence string is stored under 'persistedFints'
+        // (set by Login/ChooseAccount/GetImportData); 'fints_persistence' is the
+        // pre-login bootstrap value, so prefer persistedFints.
+        $persist = $session->get('persistedFints', '') ?: $session->get('fints_persistence', '');
+        $persistence_b64 = is_string($persist) && $persist !== '' ? base64_encode($persist) : '';
+        // Target: the selected config file. If no config was selected (fresh
+        // form, no "Load"), there is nothing to write back to — skip instead
+        // of auto-creating a last-used.json fallback file.
+        $active_config_path = $session->get('active_config_path', $session->get('active_config_path_stash', ''));
+        $target_rel = $active_config_path; // may be '' (no config selected)
+        $config_updated = false;
+        if ($persistence_b64 !== '' && $target_rel !== '') {
+            $real = realpath(__DIR__ . '/../' . $target_rel);
+            if ($real !== false && is_file($real)) {
+                $cfg = json_decode(file_get_contents($real), true);
+                if (is_array($cfg)) {
+                    $old_value = $cfg['bank_fints_persistence'] ?? '';
+                    // Always write the fresh string (the previous one is stale and
+                    // unusable after a new login), but only surface the "saved
+                    // login state" banner when the file was EMPTY before — i.e.
+                    // this is the first time we've ever stored a login state here.
+                    $first_write = ($old_value === '');
+                    $cfg['bank_fints_persistence'] = $persistence_b64;
+                    $json = json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . chr(10);
+                    if (file_put_contents($real, $json) !== false) {
+                        $config_updated = $first_write;
+                        error_log('Persistence written to ' . $target_rel . ' (first_write=' . ($first_write ? 'yes' : 'no') . ')');
+                    } else {
+                        error_log('FAILED to write persistence to ' . $real);
+                    }
+                } else {
+                    error_log('Config file ' . $target_rel . ' is not valid JSON');
+                }
+            } else {
+                error_log('Persistence write skipped: target ' . $target_rel . ' not found on disk');
+            }
+        } else {
+            error_log('Persistence write skipped: no selected config file to update');
+        }
+        // Terminal page: mark every step as completed (green). The step-group
+        // global was set to 4 (Import = current/blue) in index.php, so bump it
+        // past the last index so all 5 steps render as 'done'.
+        $GLOBALS['current_step_group'] = 5;
+        error_log('RunImportBatched: persistedFints len=' . (is_string($persist) ? strlen($persist) : 'null')
+                 . ', target=' . $target_rel
+                 . ', persistence_b64 len=' . strlen($persistence_b64)
+                 . ', updated=' . ($config_updated ? 'yes' : 'no'));
         echo $twig->render(
             'done.twig',
             array(
                 'import_messages' => $import_messages,
                 'total_num_transactions' => count($transactions),
-                'fints_persistence' => base64_encode($session->get('persistedFints'))
+                'fints_persistence' => $persistence_b64,
+                'config_updated' => $config_updated,
+                'config_name' => basename($target_rel),
             )
         );
         $session->invalidate();

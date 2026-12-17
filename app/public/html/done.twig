@@ -1,49 +1,52 @@
 {% extends 'base.twig' %}
 
-{% block title %}Import finished{% endblock %}
+{% block title %}Done{% endblock %}
 
 {% block content %}
-    <h1>Import finished</h1>
-
-    <p>{{ total_num_transactions }} transactions have been sent to Firefly III.</p>
-
-    <p>
-        You had to grant access to this importer using your TAN-mode.
-        To use this granted access on subsequent imports, you can use this persistence string.
-        It should be treated as a secret and can be used on the json configuration file.
-        <pre>{{ fints_persistence }}</pre>
-    </p>
-
-    {% if import_messages is not empty %}
-        <div class="alert alert-warning">
-            For {{ import_messages | length }} transactions, Firefly III reported some problems which are listed below. <br>
-            These transactions were most likely not imported.
+    <div class="card success">
+        <div class="card-head">
+            <div class="ico">✅</div>
+            <div>
+                <h2>Import finished</h2>
+                <p>{{ total_num_transactions|default(0) }} transactions were processed.</p>
+            </div>
         </div>
-    {% endif %}
-    
-    <ul class="list-unstyled">
-        {% for message in import_messages %}
-            <li class="mb-3">
-                <div class="card">
-                    <div class="card-header">
-                        <strong>
-                            {% if message.transaction.getCreditDebit == 'debit' %}-{% endif %}{{ message.transaction.getAmount() }}&euro;
-                        </strong>
-                        {% if message.transaction.getCreditDebit == 'debit' %}to{% else %}from{% endif %}
-                        {{ message.transaction.getName() }}
-                    </div>
-                    <ul class="list-group list-group-flush">
-                        <li class="list-group-item">
-                            {{ message.transaction.getMainDescription() }}
-                        </li>
-                        {% for error in message.messages %}
-                            <li class="list-group-item alert-warning">{{ error }}</li>
-                        {% endfor %}
-                    </ul>
+        <div class="card-body">
+            {% if import_messages|length > 0 %}
+                <div class="alert alert-warn mb-2">
+                    ⚠️ {{ import_messages|length }} transaction{{ import_messages|length > 1 ? 's' : '' }} had validation issues in Firefly III and may have been rejected:
                 </div>
-            </li>
-        {% endfor %}
-    </ul>
-    
-    <p><a href="/" class="btn btn-primary">Go back to start</a></p>
+                <div style="max-height: 300px; overflow-y: auto;">
+                    {% for m in import_messages %}
+                        <div class="tx mb-1">
+                            <span class="amt {{ m.transaction.getCreditDebit() == m.transaction.CD_DEBIT ? 'debit' : 'credit' }} text-mono">
+                                {{ m.transaction.getAmount()|default(0)|number_format(2) }}
+                            </span>
+                            <div class="meta">
+                                <div class="name">{{ m.transaction.getName()|default('') }} · {{ m.transaction.getValutaDate() ? m.transaction.getValutaDate()|date('Y-m-d') : '' }}</div>
+                                <div class="desc">
+                                    {% for err in m.messages|default([]) %}{{ loop.first ? '' : ' · ' }}{{ err }}{% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="alert alert-ok">All transactions were accepted by Firefly III. 🎉</div>
+            {% endif %}
+
+            {% if config_updated|default(false) %}
+                <div class="alert alert-ok">
+                    &check; Stored your login state in <code>{{ config_name }}</code> — future imports will skip the login handshake.
+                </div>
+            {% endif %}
+
+            <div class="row2 mt-2">
+                <a href="/" class="btn btn-primary btn-block">Start new import</a>
+                <a href="https://github.com/bnw/firefly-iii-fints-importer/issues" target="_blank" rel="noopener" class="btn btn-ghost btn-block">Report an issue</a>
+            </div>
+        </div>
+    </div>
 {% endblock %}
+
+{% block extra_js %}{% endblock %}

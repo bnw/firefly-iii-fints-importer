@@ -1,116 +1,103 @@
 {% extends 'base.twig' %}
 
-{% block title %}Enter account data{% endblock %}
+{% block title %}Bank details{% endblock %}
 
 {% block content %}
-    <h1>Enter account data</h1>
-    <form action="." method="post">
-        <input type="hidden" name="step" value="{{ next_step }}">
-        <fieldset class="mt-3">
-            <legend>Bank Data</legend>
-	    {% if configuration.bank_url == "" %}
-            <div class="form-group">
-                <label for="bank_url">URL</label>
-                <input class="form-control" id="bank_url" name="bank_url" required style="font-family:monospace;">
-                <small class="form-text text-muted">
-                    URL to your banks FinTS api, e.g.
-                    <span class="text-monospace">https://banking-dkb.s-fints-pt-dkb.de/fints30</span><br>
-                    If you cannot find the correct URL for your bank, try out
-                    <a href="https://github.com/dr-duplo/python-fints-url">this tool</a>.<br>
-                    Do not add a trailing slash to the URL.
-                </small>
+    {% set cfg = configuration %}
+    <div class="card">
+        <div class="card-head">
+            <div class="ico">🏦</div>
+            <div>
+                <h2>Bank details</h2>
+                <p>Review your bank connection before we log in.</p>
             </div>
-	    {% endif %}
-	    {% if configuration.bank_code == "" %}
-            <div class="form-group">
-                <label for="bank_code">Bank-Code (BLZ)</label>
-                <input class="form-control" id="bank_code" name="bank_code" required style="font-family:monospace;">
-                <small class="form-text text-muted">
-                    E.g. <span class="text-monospace">12030000</span>
-                </small>
-            </div>
-	    {% endif %}
-            <div class="form-group">
-                <label for="bank_username">Username</label>
-                <input class="form-control" id="bank_username" name="bank_username" required value="{{ configuration.bank_username }}">
-            </div>
-            <div class="form-group">
-                <label for="bank_password">Password</label>
-                <input class="form-control" id="bank_password" name="bank_password" type="password" required>
-                <small class="form-text text-muted">This is NOT the PIN of your bank card!</small>
-            </div>
-            {% if configuration.bank_2fa == "" %}
-            <div class="form-group">
-                <label for="bank_2fa">Two-Factor Method</label>
-                <select class="form-control" id="bank_2fa" name="bank_2fa" required>
-		    <option value="900">iTAN (900)</option>
-                    <option value="901">mobileTAN (901)</option>
-                    <option value="902">photoTAN (902)</option>
-		    <option value="903">1822TAN+ (903)</option>
-		    <option value="904">appTAN (904)</option>
-		    <option value="910">chipTAN manuell (910)</option>
-                    <option value="911">chipTAN optisch (911)</option>
-                    <option value="912">chipTAN-USB (912)</option>
-                    <option value="913">chipTAN-QR (913)</option>
-                    <option value="920">smsTAN (920)</option>
-                    <option value="921">pushTAN (921)</option>                    
-                    <option value="922">photoTAN (922)</option>
-                    <option value="923">pushTAN 2.0 (923)</option>
-                    <option value="930">mobileTAN (930, for Postbank)</option>
-                    <option value="940">DKB-App (940)</option>
-                    <option value="942">mobileTAN (942)</option>
-                    <option value="944">SecureGoTAN (944)</option>
-                    <option value="946">SecureGo plus (946)</option>
-                    <option value="962">Smart-TAN plus manuell (962)</option>
-                    <option value="972">Smart-TAN plus optisch (972)</option>
-                    <option value="982">Smart-TAN photo (982)</option>
-                    <option value="994">Sparda chipTAN manuell (994)</option>
-                    <option value="995">Sparda chipTAN optisch (995)</option>
-                    <option value="997">Sparda Secure App (997)</option>
-                    <option value="NoPsd2TanMode">None (for ING-DiBa)</option>
-                </select>
-                <small class="form-text text-muted">Choose an option that you know works for your bank.</small>
-            </div>
-	    {% endif %}
-        </fieldset>
-	{% if configuration.firefly_access_token == "" %}
-        <fieldset class="mt-4">
-            <legend>Firefly III Data</legend>
-            <div class="form-group">
-                <label for="firefly_url">Firefly III URL</label>
-                <input class="form-control" id="firefly_url" name="firefly_url" required>
-                <small class="form-text text-muted">Input without a trailing <span class="text-monospace">/</span></small>
-            </div>
-            <div class="form-group">
-                <label for="firefly_access_token">Firefly III Personal Access Token</label>
-                <textarea class="form-control" id="firefly_access_token" name="firefly_access_token"
-                          required></textarea>
-            </div>
-        </fieldset>
-	{% endif %}
-    {% if configuration.description_regex_match == "" %}
-        <fieldset class="mt-4">
-            <legend>Regular Expression for Description Manipulation</legend>
-            <div class="form-group">
-                <label for="description_regex_match">Match RegEx</label>
-                <input class="form-control" id="description_regex_match" name="description_regex_match">
-                <small class="form-text text-muted">
-                    If the transaction description matches this RegEx, then it should be replaced by the next one.<br>
-                    Any valid <a href="https://www.php.net/manual/en/reference.pcre.pattern.syntax.php">PHP regex</a> will work.
-                </small>
-            </div>
-            <div class="form-group">
-                <label for="description_regex_replace">Replace RegEx</label>
-                <input class="form-control" id="description_regex_replace" name="description_regex_replace">
-                <small class="form-text text-muted">
-                    You probably want to use <a href="https://www.php.net/manual/en/regexp.reference.back-references.php">back references</a> here.
-                </small>
-            </div>
-        </fieldset>
-	{% endif %}
-	{% if data_collect_mode != "" %}
-	 <input type="hidden" id="data_collect_mode" name="data_collect_mode" value="{{ data_collect_mode }}"> 
-	{% endif %}
-        <button type="submit" class="btn btn-primary">Submit</button>
-    </form>
+        </div>
+        <div class="card-body">
+            {% if cfg is not empty and cfg.bank_url is defined %}
+                <dl class="kv mb-2">
+                    <dt>Bank</dt><dd><code>{{ cfg.bank_url }}</code> · code <code>{{ cfg.bank_code }}</code></dd>
+                    <dt>Username</dt><dd>{{ cfg.bank_username|default('—') }}</dd>
+                    <dt>TAN mode</dt><dd>{{ cfg.bank_2fa|default('—') }}</dd>
+                    <dt>Firefly</dt><dd><code>{{ cfg.firefly_url|default('—') }}</code></dd>
+                    <dt>Skip review</dt><dd>{% if cfg.skip_transaction_review %}<span class="chip amber">yes</span>{% else %}<span class="chip">no</span>{% endif %}</dd>
+                </dl>
+            {% endif %}
+
+            <form action="." method="post" id="collect-form">
+                <input type="hidden" name="step" value="{{ next_step|default('STEP1_COLLECTING_DATA') }}">
+                <input type="hidden" name="data_collect_mode" value="{{ data_collect_mode|default('createNewDataset') }}">
+                <input type="hidden" name="config" value="{{ config_file|default('') }}">
+                <input type="hidden" name="loaded_config_path" value="{{ active_config_path|default('') }}">
+
+                <div class="field">
+                    <label>Bank URL</label>
+                    <input type="url" name="bank_url" value="{{ cfg.bank_url|default('') }}" placeholder="https://hbci.bank.de/cgi-bin/hbciservlet" required>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label>Bank code (BLZ)</label>
+                        <input type="text" name="bank_code" value="{{ cfg.bank_code|default('') }}" placeholder="51091500" required>
+                    </div>
+                    <div class="field">
+                        <label>TAN mode</label>
+                        <select name="bank_2fa">
+                            {% for val, label in {
+                                '900': 'TAN-App (PSD2, 900)',
+                                '944': 'PIN/TAN (HBCI, 944)',
+                                '25': 'SMS-TAN (25)',
+                                'NoPsd2TanMode': 'Classic HBCI TAN'
+                            } %}
+                                <option value="{{ val }}" {% if cfg.bank_2fa|default('900') == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label>Username</label>
+                        <input type="text" name="bank_username" value="{{ cfg.bank_username|default('') }}" autocomplete="username" required>
+                    </div>
+                    <div class="field">
+                        <label>Password</label>
+                        <input type="password" name="bank_password" value="{{ cfg.bank_password|default('') }}" autocomplete="current-password" required>
+                    </div>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label>Firefly III URL</label>
+                        <input type="url" name="firefly_url" value="{{ cfg.firefly_url|default('') }}" placeholder="http://firefly:8080" required>
+                    </div>
+                    <div class="field">
+                        <label>Firefly access token</label>
+                        <input type="text" name="firefly_access_token" value="{{ cfg.firefly_access_token|default('') }}" required>
+                    </div>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label>Regex match (optional)</label>
+                        <input type="text" name="description_regex_match" value="{{ cfg.description_regex_match|default('') }}" class="text-mono small">
+                    </div>
+                    <div class="field">
+                        <label>Regex replace (optional)</label>
+                        <input type="text" name="description_regex_replace" value="{{ cfg.description_regex_replace|default('') }}" class="text-mono small">
+                    </div>
+                </div>
+                <div class="row2">
+                    <label class="opt" style="margin:0">
+                        <input type="checkbox" name="skip_transaction_review" value="1" {% if cfg.skip_transaction_review|default(false) %}checked{% endif %}>
+                        <div class="t small">Skip transaction review</div>
+                    </label>
+                    <label class="opt" style="margin:0">
+                        <input type="checkbox" name="force_mt940" value="1" {% if cfg.force_mt940|default(false) %}checked{% endif %}>
+                        <div class="t small">Force MT940 format</div>
+                    </label>
+                </div>
+
+                <div class="row2 mt-2">
+                    <a href="/" class="btn btn-ghost btn-block">← Back</a>
+                    <button type="submit" class="btn btn-primary btn-block">Continue →</button>
+                </div>
+            </form>
+        </div>
+    </div>
 {% endblock %}

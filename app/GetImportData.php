@@ -26,28 +26,59 @@ function GetImportData()
     }
     Logger::info("Using statement format: {$statement_format}");
 
+    // Run the statement-fetch action, recovering from a stale FinTS dialog.
+    //
+    // Each PHP process resumes the bank session from a persisted instance
+    // (FinTsFactory::create_from_session -> loadPersistedInstance). That
+    // instance carries a dialog ID. If the server has since dropped that
+    // dialog (idle timeout, a prior crash, etc.) the next message fails
+    // with 9010 "Ungültige Dialogkennung" / 9800 "Dialog abgebrochen".
+    // The FinTS library ships a dedicated remedy for exactly this:
+    // forgetDialog() marks the session gone (keeping cached BPD/UPD) so the
+    // next login() re-authenticates cheaply. We retry once after that.
+    $run_soa_action = function () use ($fin_ts, $statement_format) {
+        global $request, $accounts, $session;
+        assert($request->request->has('bank_account'));
+        assert($request->request->has('firefly_account'));
+        assert($request->request->has('date_from'));
+        assert($request->request->has('date_to'));
+        $bank_account = $accounts[intval($request->request->get('bank_account'))];
+        $from = new \DateTime($request->request->get('date_from'));
+        $to = new \DateTime($request->request->get('date_to'));
+        $session->set('firefly_account', $request->request->get('firefly_account'));
+
+        if ($statement_format === 'mt940') {
+            $get_statement = \Fhp\Action\GetStatementOfAccount::create($bank_account, $from, $to);
+        } else {
+            $get_statement = \Fhp\Action\GetStatementOfAccountXML::create($bank_account, $from, $to);
+        }
+
+        $fin_ts->execute($get_statement);
+        return $get_statement;
+    };
+
+    $execute_soa_with_dialog_recovery = function () use ($fin_ts, $run_soa_action, $statement_format) {
+        try {
+            return $run_soa_action();
+        } catch (\Fhp\Protocol\ServerException $e) {
+            // 9010 (invalid dialog) / 9800 (aborted dialog) == the persisted
+            // session is stale. Reset the dialog and re-login, then retry.
+            $is_stale_dialog = $e->hasError(9010) || $e->hasError(9800)
+                || strpos($e->getMessage(), '9010') !== false
+                || strpos($e->getMessage(), '9800') !== false;
+            if (!$is_stale_dialog) {
+                throw $e;
+            }
+            Logger::info("Stale FinTS dialog (9010/9800) detected for soa-{$statement_format}; re-logging in and retrying");
+            $fin_ts->forgetDialog();
+            $fin_ts->login();
+            return $run_soa_action();
+        }
+    };
+
     try {
         $soa_handler = new TanHandler(
-            function () use ($statement_format) {
-                global $fin_ts, $request, $accounts, $session;
-                assert($request->request->has('bank_account'));
-                assert($request->request->has('firefly_account'));
-                assert($request->request->has('date_from'));
-                assert($request->request->has('date_to'));
-                $bank_account = $accounts[intval($request->request->get('bank_account'))];
-                $from = new \DateTime($request->request->get('date_from'));
-                $to = new \DateTime($request->request->get('date_to'));
-                $session->set('firefly_account', $request->request->get('firefly_account'));
-
-                if ($statement_format === 'mt940') {
-                    $get_statement = \Fhp\Action\GetStatementOfAccount::create($bank_account, $from, $to);
-                } else {
-                    $get_statement = \Fhp\Action\GetStatementOfAccountXML::create($bank_account, $from, $to);
-                }
-
-                $fin_ts->execute($get_statement);
-                return $get_statement;
-            },
+            $execute_soa_with_dialog_recovery,
             'soa-' . $statement_format,
             $session,
             $twig,
@@ -91,6 +122,28 @@ function GetImportData()
                 Logger::info("No transactions found for date range: {$date_from} to {$date_to}");
             }
 
+            // Compute credit/debit totals and sorted order in PHP (Twig's reduce/sort on
+            // objects with nullables is unreliable). Pass plain values to the template.
+            $total_credit = 0.0;
+            $total_debit = 0.0;
+            $sorted_transactions = $transactions;
+            usort($sorted_transactions, function ($a, $b) {
+                $da = $a->getValutaDate();
+                $db = $b->getValutaDate();
+                if ($da === null && $db === null) return 0;
+                if ($da === null) return 1;   // null dates sort last
+                if ($db === null) return -1;
+                return $db <=> $da;             // newest first
+            });
+            foreach ($transactions as $tx) {
+                $amt = $tx->getAmount() ?? 0.0;
+                if ($tx->getCreditDebit() === $tx::CD_CREDIT) {
+                    $total_credit += $amt;
+                } else {
+                    $total_debit += $amt;
+                }
+            }
+
             // Clear fallback flag on success
             $session->remove('use_mt940_format');
 
@@ -108,9 +161,12 @@ function GetImportData()
             echo $twig->render(
                 'show-transactions.twig',
                 array(
-                    'transactions' => $transactions,
+                    'transactions' => $sorted_transactions,
+                    'total_credit' => $total_credit,
+                    'total_debit' => $total_debit,
                     'next_step' => $next_step,
-                    'skip_transaction_review' => $session->get('skip_transaction_review')
+                    'skip_transaction_review' => $session->get('skip_transaction_review'),
+                    'step_group' => 3,
                 )
             );
         }

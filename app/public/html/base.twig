@@ -1,13 +1,373 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>{% block title %}{% endblock %}</title>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css"
-          integrity="sha384-Vkoo8x4CGsO3+Hhxv8T/Q5PaXtkKtu6ug5TOeNV6gBiFeWPGFN9MuhOf23Q9Ifjh" crossorigin="anonymous">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Import bank transactions from FinTS banks into Firefly III">
+    <title>{% block title %}{% endblock %} · Firefly FinTS Importer</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%8E%3C/text%3E%3C/svg%3E">
+
+    <style>
+        :root {
+            --bg: #0b0d12;
+            --bg-soft: #12151d;
+            --card: #151926;
+            --card-hover: #1a1f2e;
+            --border: #232a3b;
+            --border-strong: #313a52;
+            --text: #e8ecf4;
+            --text-dim: #9aa4b8;
+            --text-faint: #5f6a80;
+            --accent: #4f8cff;
+            --accent-soft: rgba(79, 140, 255, 0.14);
+            --green: #2fd08b;
+            --red: #ff5d6c;
+            --amber: #f5b84a;
+            --radius: 14px;
+            --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; }
+        body {
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+            font-size: 15px;
+            line-height: 1.55;
+            color: var(--text);
+            background:
+                radial-gradient(1200px 500px at 80% -10%, rgba(79, 140, 255, 0.10), transparent 60%),
+                radial-gradient(900px 400px at 10% 110%, rgba(47, 208, 139, 0.06), transparent 60%),
+                var(--bg);
+            -webkit-font-smoothing: antialiased;
+        }
+        a { color: var(--accent); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        code, pre { font-family: var(--mono); font-size: 0.88em; }
+        .text-mono { font-family: var(--mono); }
+        .text-dim { color: var(--text-dim); }
+
+        .shell {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 2rem 1.25rem 4rem;
+        }
+
+        /* Header */
+        .app-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.75rem;
+            user-select: none;
+        }
+        .app-header .logo {
+            width: 42px; height: 42px;
+            display: grid; place-items: center;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent) 0%, #2f5fd8 100%);
+            font-size: 22px;
+            box-shadow: 0 6px 20px rgba(79, 140, 255, 0.35);
+        }
+        .app-header h1 { font-size: 1.1rem; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+        .app-header p { margin: 0; font-size: 0.8rem; color: var(--text-faint); }
+
+        /* Step indicator */
+        .steps {
+            display: flex;
+            gap: 0.35rem;
+            list-style: none;
+            padding: 0;
+            margin: 0 0 1.75rem;
+            overflow-x: auto;
+        }
+        .steps li {
+            flex: 1;
+            min-width: 90px;
+            text-align: center;
+            padding: 0.5rem 0.25rem 0.4rem;
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-faint);
+            border-radius: 8px;
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            position: relative;
+            white-space: nowrap;
+        }
+        .steps li .num {
+            display: block;
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 0.15rem;
+            color: inherit;
+        }
+        .steps li.done { color: var(--green); border-color: rgba(47, 208, 139, 0.35); background: rgba(47, 208, 139, 0.08); }
+        .steps li.current { color: var(--accent); border-color: rgba(79, 140, 255, 0.5); background: var(--accent-soft); }
+        .steps li.future { opacity: 0.55; }
+
+        /* Cards */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+            overflow: hidden;
+        }
+        .card + .card { margin-top: 1rem; }
+        .card-head {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+        }
+        .card-head .ico {
+            width: 34px; height: 34px;
+            flex: none;
+            display: grid; place-items: center;
+            border-radius: 9px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 17px;
+        }
+        .card-head h2 { margin: 0; font-size: 1rem; font-weight: 650; }
+        .card-head p { margin: 0; font-size: 0.78rem; color: var(--text-dim); }
+        .card-body { padding: 1.25rem; }
+        .card.danger .card-head { background: rgba(255, 93, 108, 0.08); border-bottom-color: rgba(255, 93, 108, 0.3); }
+        .card.danger .card-head .ico { background: rgba(255, 93, 108, 0.15); color: var(--red); }
+        .card.success .card-head .ico { background: rgba(47, 208, 139, 0.14); color: var(--green); }
+
+        /* Forms */
+        .field { margin-bottom: 1rem; }
+        .field label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--text-dim);
+            margin-bottom: 0.35rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .field .hint { margin-top: 0.35rem; font-size: 0.78rem; color: var(--text-faint); }
+        input[type=text], input[type=password], input[type=date], input[type=url],
+        select, textarea {
+            width: 100%;
+            padding: 0.6rem 0.75rem;
+            font-size: 0.9rem;
+            color: var(--text);
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+            font-family: inherit;
+        }
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.18);
+        }
+        textarea { font-family: var(--mono); font-size: 0.85rem; resize: vertical; min-height: 120px; }
+        input[type=radio] { accent-color: var(--accent); width: 16px; height: 16px; }
+        input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+        .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+        @media (max-width: 560px) { .row2 { grid-template-columns: 1fr; } }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.65rem 1.2rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text);
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.15s;
+        }
+        .btn:hover { background: var(--card-hover); border-color: var(--border-strong); text-decoration: none; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), #2f5fd8);
+            border: none;
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(79, 140, 255, 0.3);
+        }
+        .btn-primary:hover { filter: brightness(1.08); background: linear-gradient(135deg, var(--accent), #2f5fd8); }
+        .btn-success { background: linear-gradient(135deg, var(--green), #1fa86d); border: none; color: #06281a; box-shadow: 0 4px 14px rgba(47,208,139,.3); }
+        .btn-success:hover { filter: brightness(1.08); background: linear-gradient(135deg, var(--green), #1fa86d); }
+        .btn-ghost { background: transparent; border-color: var(--border); }
+        .btn-danger { background: rgba(255,93,108,0.1); border-color: rgba(255,93,108,0.4); color: var(--red); }
+        .btn-danger:hover { background: rgba(255,93,108,0.18); }
+        .btn-block { display: flex; width: 100%; }
+        .btn-sm { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+
+        /* Lists & chips */
+        .opt-list { display: grid; gap: 0.5rem; }
+        .opt {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            padding: 0.7rem 0.85rem;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--bg-soft);
+            cursor: pointer;
+            transition: all 0.12s;
+        }
+        .opt:hover { border-color: var(--border-strong); background: var(--card-hover); }
+        .opt input { margin: 0; flex: none; }
+        .opt .t { font-weight: 600; }
+        .opt .s { font-size: 0.78rem; color: var(--text-dim); }
+        .opt.sel { border-color: var(--accent); background: var(--accent-soft); }
+        .chip {
+            display: inline-block;
+            padding: 0.2rem 0.55rem;
+            font-size: 0.72rem;
+            font-weight: 600;
+            border-radius: 99px;
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+        }
+        .chip.credit { color: var(--green); border-color: rgba(47,208,139,0.4); background: rgba(47,208,139,0.08); }
+        .chip.debit { color: var(--red); border-color: rgba(255,93,108,0.4); background: rgba(255,93,108,0.08); }
+        .chip.amber { color: var(--amber); border-color: rgba(245,184,74,0.4); background: rgba(245,184,74,0.08); }
+
+        /* Alerts */
+        .alert {
+            padding: 0.85rem 1rem;
+            border-radius: 10px;
+            font-size: 0.88rem;
+            border: 1px solid;
+            margin-bottom: 1rem;
+        }
+        .alert-info { background: rgba(79,140,255,0.08); border-color: rgba(79,140,255,0.35); color: #b8d1ff; }
+        .alert-warn { background: rgba(245,184,74,0.08); border-color: rgba(245,184,74,0.4); color: #ffd88f; }
+        .alert-danger { background: rgba(255,93,108,0.08); border-color: rgba(255,93,108,0.4); color: #ffb3ba; }
+        .alert-ok { background: rgba(47,208,139,0.08); border-color: rgba(47,208,139,0.4); color: #a7ecc9; }
+
+        /* Transactions */
+        .tx {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+            padding: 0.7rem 0.9rem;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--bg-soft);
+            margin-bottom: 0.5rem;
+        }
+        .tx .amt { font-weight: 700; font-family: var(--mono); font-size: 0.95rem; white-space: nowrap; }
+        .tx .amt.credit { color: var(--green); }
+        .tx .amt.debit { color: var(--red); }
+        .tx .meta { flex: 1; min-width: 0; }
+        .tx .meta .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tx .meta .desc { font-size: 0.78rem; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tx .date { font-size: 0.78rem; color: var(--text-faint); font-family: var(--mono); white-space: nowrap; }
+
+        /* Progress */
+        .bar { height: 10px; border-radius: 99px; background: var(--bg-soft); border: 1px solid var(--border); overflow: hidden; }
+        .bar > i {
+            display: block; height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--green));
+            transition: width 0.4s ease;
+        }
+        .log {
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            background: #0a0c11;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.8rem 0.9rem;
+            max-height: 220px;
+            overflow-y: auto;
+            color: var(--text-dim);
+        }
+        .log .ok { color: var(--green); }
+        .log .err { color: var(--red); }
+
+        /* Misc */
+        .muted { color: var(--text-dim); }
+        .faint { color: var(--text-faint); }
+        .small { font-size: 0.8rem; }
+        .pre-wrap { white-space: pre-wrap; word-break: break-word; font-size: 0.85rem; color: var(--text-dim); }
+        .divider { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0; }
+        .challenge-img { max-width: 100%; max-height: 320px; border-radius: 10px; border: 1px solid var(--border); }
+        .footer { text-align: center; margin-top: 2.5rem; font-size: 0.75rem; color: var(--text-faint); }
+        .badge-count {
+            display: inline-block; min-width: 1.4em; text-align: center;
+            padding: 0.05rem 0.5rem; border-radius: 99px; font-size: 0.72rem; font-weight: 700;
+            background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(79,140,255,0.35);
+        }
+        .kv { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.9rem; font-size: 0.85rem; }
+        .kv dt { color: var(--text-faint); text-transform: uppercase; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em; padding-top: 0.15rem; }
+        .kv dd { margin: 0; word-break: break-word; }
+        .spin {
+            display: inline-block; width: 1em; height: 1em;
+            border: 2px solid rgba(255,255,255,0.25); border-top-color: currentColor;
+            border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -0.12em;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .center { text-align: center; }
+        .mt-1 { margin-top: 0.5rem; } .mt-2 { margin-top: 1rem; } .mb-1 { margin-bottom: 0.5rem; } .mb-2 { margin-bottom: 1rem; }
+
+        /* Collapsible section */
+        .collapse-toggle {
+            display: flex; align-items: center; gap: 0.6rem;
+            width: 100%; padding: 0.7rem 0.9rem;
+            background: var(--bg-soft); border: 1px solid var(--border);
+            border-radius: 10px; cursor: pointer; color: var(--text);
+            font-size: 0.88rem; font-weight: 600; font-family: inherit;
+            transition: all 0.15s;
+        }
+        .collapse-toggle:hover { border-color: var(--border-strong); background: var(--card-hover); }
+        .collapse-toggle .chevron {
+            display: inline-block; transition: transform 0.2s;
+            font-size: 0.7rem; color: var(--text-faint);
+        }
+        .collapse-toggle[aria-expanded="true"] .chevron { transform: rotate(90deg); }
+        .collapse-body {
+            overflow: hidden; max-height: 0; opacity: 0;
+            transition: max-height 0.3s ease, opacity 0.25s ease;
+        }
+        .collapse-body.open { max-height: 2000px; opacity: 1; }
+        .collapse-body .field:first-child { margin-top: 0.5rem; }
+    </style>
 </head>
 <body>
-<div id="content" class="container">
-    {% block content %}{% endblock %}
+<div class="shell">
+    <header class="app-header">
+        <div class="logo">🏦</div>
+        <div>
+            <h1>Firefly FinTS Importer</h1>
+            <p>Bank → Firefly III</p>
+        </div>
+    </header>
+
+    <ol class="steps">
+        <li class="{{ step_class('setup') }}"><span class="num">1</span>Setup</li>
+        <li class="{{ step_class('bank') }}"><span class="num">2</span>Bank</li>
+        <li class="{{ step_class('account') }}"><span class="num">3</span>Account</li>
+        <li class="{{ step_class('review') }}"><span class="num">4</span>Review</li>
+        <li class="{{ step_class('import') }}"><span class="num">5</span>Import</li>
+    </ol>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <a href="https://github.com/bnw/firefly-iii-fints-importer" target="_blank" rel="noopener">bnw/firefly-iii-fints-importer</a>
+        &middot; runs in your browser, bank &amp; Firefly stay in control
+    </footer>
 </div>
+{% block extra_js %}{% endblock %}
 </body>
 </html>

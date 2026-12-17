@@ -3,7 +3,27 @@
 {% block title %}Error{% endblock %}
 
 {% block content %}
-    <h1>{{ error_header }}</h1>
+    <div class="card danger">
+        <div class="card-head">
+            <div class="ico">⚠️</div>
+            <div>
+                <h2>{{ error_header|default('Something went wrong') }}</h2>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="alert alert-danger">{{ error_message|nl2br }}</div>
 
-    <p>{{ error_message|nl2br }}</p>
+            {% if error_details is defined and error_details %}
+                <details>
+                    <summary class="small muted">Show technical details</summary>
+                    <pre class="pre-wrap" style="border:1px solid var(--border);border-radius:10px;padding:.8rem;background:#0a0c11">{{ error_details }}</pre>
+                </details>
+            {% endif %}
+
+            <div class="row2 mt-2">
+                <a href="/" class="btn btn-ghost btn-block">← Back to start</a>
+                <a href="https://github.com/bnw/firefly-iii-fints-importer/issues/new" target="_blank" rel="noopener" class="btn btn-danger btn-block">Report this error</a>
+            </div>
+        </div>
+    </div>
 {% endblock %}

@@ -1,18 +1,31 @@
 {% extends 'base.twig' %}
 
-{% import 'macros.twig' as macros %}
-
-{% block title %}Continue to next step{% endblock %}
+{% block title %}{{ message|length > 40 ? message|slice(0, 40) ~ '…' : message }}{% endblock %}
 
 {% block content %}
-    <h1>Continue to next step</h1>
+    <div class="card">
+        <div class="card-head">
+            <div class="ico">➡️</div>
+            <div>
+                <h2>Continuing…</h2>
+                <p class="pre-wrap">{{ message }}</p>
+            </div>
+        </div>
+        <div class="card-body">
+            <form name="next-form" action="." method="post" id="nextForm">
+                <input type="hidden" name="step" value="{{ next_step }}">
+                <div class="row2">
+                    <a href="." class="btn btn-ghost btn-block">Wait here</a>
+                    <button type="submit" class="btn btn-primary btn-block">Continue →</button>
+                </div>
+                <p class="small faint center mt-1">…or it continues automatically in 3&nbsp;s.</p>
+            </form>
+        </div>
+    </div>
+{% endblock %}
 
-    {{ macros.skip_form() }}
-    
-    <p>{{ message }}</p>
-
-    <form name="next-form" action="." method="post">
-        <input type="hidden" name="step" value="{{ next_step }}">
-        <button type="submit" class="btn btn-primary">Proceed</button>
-    </form>
+{% block extra_js %}
+<script>
+setTimeout(() => document.getElementById('nextForm').submit(), 3000);
+</script>
 {% endblock %}

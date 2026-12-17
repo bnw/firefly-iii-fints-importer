@@ -52,7 +52,7 @@ class ConfigurationFactory
             $configuration->bank_account_iban = NULL;
             $configuration->firefly_account_id = NULL;
             $configuration->choose_account_from = NULL;
-            $configuration->choose_account_to = NULL;
+            $configuration->choose_account_to   = NULL;
         }
         $configuration->description_regex_match   = $contentArray["description_regex_match"];
         $configuration->description_regex_replace = $contentArray["description_regex_replace"];
@@ -60,4 +60,6 @@ class ConfigurationFactory
 
         return $configuration;
     }
+
+
 }
