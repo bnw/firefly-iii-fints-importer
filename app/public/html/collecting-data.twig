@@ -27,6 +27,7 @@
                 <input type="hidden" name="step" value="{{ next_step|default('STEP1_COLLECTING_DATA') }}">
                 <input type="hidden" name="data_collect_mode" value="{{ data_collect_mode|default('createNewDataset') }}">
                 <input type="hidden" name="config" value="{{ config_file|default('') }}">
+                <input type="hidden" name="loaded_config_path" value="{{ active_config_path|default('') }}">
 
                 <div class="field">
                     <label>Bank URL</label>

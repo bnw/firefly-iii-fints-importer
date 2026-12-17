@@ -128,6 +128,7 @@ function CollectData()
         $configuration->bank_password = $request->request->get('bank_password');
     }
 
+    $activeConfigPath = $filename; // remember for the stash
     if ($configuration->bank_username === '' || $configuration->bank_password === '') {
         echo $twig->render(
             'collecting-data.twig',
@@ -135,6 +136,7 @@ function CollectData()
                 'next_step' => Step::STEP1_COLLECTING_DATA,
                 'configuration' => $configuration,
                 'data_collect_mode' => $filename,
+                'active_config_path' => $filename,
                 'step_group' => 0,
             )
         );
