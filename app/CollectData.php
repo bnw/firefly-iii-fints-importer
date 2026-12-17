@@ -33,8 +33,14 @@ function CollectData()
 
         // Persist these settings to disk so the next import pre-fills them
         // (the session is cleared between runs, the JSON file is not).
-        // No active config file on this path — the user typed fresh values.
-        $session->remove('active_config_path');
+        // If the user loaded a saved config via the "Load" button, track it so
+        // the done-step can update its bank_fints_persistence automatically.
+        $loadedPath = $request->request->get('loaded_config_path', '');
+        if ($loadedPath !== '') {
+            $session->set('active_config_path', $loadedPath);
+        } else {
+            $session->remove('active_config_path');
+        }
         try {
             $last_used = new \App\Configuration();
             foreach ([

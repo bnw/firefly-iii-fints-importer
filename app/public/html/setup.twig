@@ -34,7 +34,7 @@
                     </div>
                 </div>
 
-                <div class="row2 mt-1">
+                <div class="mt-1">
                     <button type="button" class="btn btn-primary btn-block" id="load-config">Load</button>
                 </div>
             {% else %}
@@ -46,6 +46,7 @@
             <form action="." method="post" id="new-config-form">
                 <input type="hidden" name="data_collect_mode" value="createNewDataset">
                 <input type="hidden" name="step" value="STEP1p5_CHOOSE_2FA_DEVICE">
+                <input type="hidden" name="loaded_config_path" id="loaded-config-path" value="">
 
                 {% if files|length == 0 %}
                     <div class="collapse-body open" id="config-form-body">
@@ -162,7 +163,7 @@
     radios.forEach(r => r.addEventListener('change', refresh));
     refresh();
 
-    // ---- Load & edit: pre-fill the form from a saved config file ----
+    // ---- Load: pre-fill the form from a saved config file ----
     if (loadBtn) {
         loadBtn.addEventListener('click', async function () {
             const p = selectedPath();
@@ -188,6 +189,7 @@
                     document.querySelector('[name="skip_transaction_review"]').checked = !!c.skip_transaction_review;
                     document.querySelector('[name="force_mt940"]').checked = !!c.force_mt940;
                     document.getElementById('config-save-name').value = name.replace(/\.json$/, '');
+                    document.getElementById('loaded-config-path').value = p;
                     document.querySelector('#new-config-form').scrollIntoView({behavior: 'smooth'});
                 } else {
                     alert('Could not load configuration: ' + (data.error || 'unknown error'));
@@ -196,7 +198,7 @@
                 alert('Could not load configuration: ' + e);
             } finally {
                 loadBtn.disabled = false;
-                loadBtn.innerHTML = 'Load &amp; edit';
+                loadBtn.innerHTML = 'Load';
             }
         });
     }

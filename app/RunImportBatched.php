@@ -54,8 +54,11 @@ function RunImportWithJS()
         // (set by Login/ChooseAccount/GetImportData); 'fints_persistence' is the
         // pre-login bootstrap value, so prefer persistedFints.
         $persist = $session->get('persistedFints', '') ?: $session->get('fints_persistence', '');
-        $persistence_b64 = is_string($persist) ? base64_encode($persist) : '';
+        $persistence_b64 = is_string($persist) && $persist !== '' ? base64_encode($persist) : '';
         $active_config_path = $session->get('active_config_path', '');
+        error_log('RunImportBatched: persistedFints len=' . (is_string($persist) ? strlen($persist) : 'null')
+                 . ', active_config_path=' . ($active_config_path ?: '(empty)')
+                 . ', persistence_b64 len=' . strlen($persistence_b64));
         if ($persistence_b64 && $active_config_path) {
             $real = realpath(__DIR__ . '/../' . $active_config_path);
             if ($real and is_file($real)) {
@@ -65,9 +68,17 @@ function RunImportWithJS()
                     $json = json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . chr(10);
                     if (file_put_contents($real, $json) !== false) {
                         error_log('Updated persistence in config: ' . $active_config_path);
+                    } else {
+                        error_log('FAILED to write persistence to ' . $real);
                     }
+                } else {
+                    error_log('Config file ' . $active_config_path . ' is not valid JSON');
                 }
+            } else {
+                error_log('Config file not found: ' . $active_config_path . ' (realpath=' . var_export($real, true) . ')');
             }
+        } else {
+            error_log('Skipping persistence write: b64=' . ($persistence_b64 ? 'yes' : 'no') . ', path=' . ($active_config_path ? 'yes' : 'no'));
         }
         echo $twig->render(
             'done.twig',
