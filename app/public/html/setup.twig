@@ -130,7 +130,6 @@
                         <input type="text" name="description_regex_replace" value="{{ last_used.description_regex_replace|default('') }}" class="text-mono small" placeholder="e.g. $2 [$1]">
                     </div>
                 </div>
-                </div><!-- /collapse-body -->
 
                 <div class="field mt-1">
                     <label>Save configuration as</label>
@@ -141,6 +140,8 @@
                     <div class="hint">Saves the form above to <code>data/configurations/&lt;name&gt;.json</code> (persists on the host). You can then load or run it later.</div>
                     <div id="save-status" class="muted small"></div>
                 </div>
+
+                </div><!-- /collapse-body -->
 
                 <button type="submit" class="btn btn-success btn-block mt-1">▶ Run import</button>
             </form>
