@@ -55,8 +55,11 @@ function Setup()
                     $files[] = $dir . '/' . $file;
                 }
             }
+        } else {
+            error_log('Setup: dir not found: ' . $abs);
         }
     }
+    error_log('Setup: found ' . count($files) . ' config files: ' . json_encode($files));
 
     // Pre-fill the "new configuration" form with the last-used settings so
     // they survive across imports (CollectData saves them each run).

@@ -107,7 +107,11 @@ class ConfigurationFactory
                 $path = $dir . '/last-used.json';
                 if (@file_put_contents($path, $json) !== false) {
                     $written_to[] = $path;
+                } else {
+                    error_log('save_last_used: file_put_contents FAILED for ' . $path);
                 }
+            } else {
+                error_log('save_last_used: dir not writable or missing: ' . $dir . ' (is_dir=' . (is_dir($dir) ? 'Y' : 'N') . ', is_writable=' . (is_writable($dir) ? 'Y' : 'N') . ')');
             }
         }
         error_log('last-used.json written to: ' . implode(', ', $written_to ?: ['NONE - all unwritable']));
