@@ -127,6 +127,15 @@ function CollectData()
 
     populate_session_from_configuration($session, $configuration);
 
+    // Also persist the loaded config so it becomes the "last-used" preset for
+    // the next import, regardless of which path (file or new form) started it.
+    try {
+        \App\ConfigurationFactory::save_last_used($configuration);
+        Logger::info("Persisted last-used settings from config: " . basename($filename));
+    } catch (\Throwable $e) {
+        Logger::error("Could not persist last-used configuration: " . $e->getMessage());
+    }
+
     $fin_ts = FinTsFactory::create_from_session($session);
     $tan_mode = FinTsFactory::get_tan_mode($fin_ts, $session);
 
