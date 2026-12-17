@@ -83,6 +83,10 @@ function RunImportWithJS()
         } else {
             error_log('Persistence write skipped: no selected config file to update');
         }
+        // Terminal page: mark every step as completed (green). The step-group
+        // global was set to 4 (Import = current/blue) in index.php, so bump it
+        // past the last index so all 5 steps render as 'done'.
+        $GLOBALS['current_step_group'] = 5;
         error_log('RunImportBatched: persistedFints len=' . (is_string($persist) ? strlen($persist) : 'null')
                  . ', target=' . $target_rel
                  . ', persistence_b64 len=' . strlen($persistence_b64)
