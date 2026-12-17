@@ -99,7 +99,7 @@ class ConfigurationFactory
         // host mount is root-owned and unwritable, app/configurations works.
         $written_to = [];
         foreach (['data/configurations', 'app/configurations'] as $rel) {
-            $dir = __DIR__ . '/../../' . $rel;
+            $dir = __DIR__ . '/../' . $rel;
             if (!is_dir($dir)) {
                 @mkdir($dir, 0755, true);
             }

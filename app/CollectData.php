@@ -98,11 +98,11 @@ function CollectData()
     if (!$filename || !str_ends_with($filename, '.json')) {
         $filename = 'data/configurations/' . basename($request->request->get('config', ''));
     }
-    if (!is_file(__DIR__ . '/../../' . $filename) && is_file(__DIR__ . '/../../data/configurations/' . basename($filename))) {
+    if (!is_file(__DIR__ . '/../' . $filename) && is_file(__DIR__ . '/../data/configurations/' . basename($filename))) {
         $filename = 'data/configurations/' . basename($filename);
     }
 
-    $configuration = ConfigurationFactory::load_from_file(__DIR__ . '/../../' . $filename);
+    $configuration = ConfigurationFactory::load_from_file(__DIR__ . '/../' . $filename);
 
     // Allow the user to override credentials on this screen
     if ($request->request->has('bank_username')) {

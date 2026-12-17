@@ -11,7 +11,7 @@ function Setup()
 
     if (isset($_GET['config'])) {
         $filename = basename($_GET['config']);
-        $path = __DIR__ . '/../../data/configurations/' . $filename;
+        $path = __DIR__ . '/../data/configurations/' . $filename;
         $requested_config_file = 'data/configurations/' . $filename;
         if (!file_exists($path)) {
             echo $twig->render(
@@ -46,7 +46,7 @@ function Setup()
 
     $files = [];
     foreach (['data/configurations', 'app/configurations'] as $dir) {
-        $abs = __DIR__ . '/../../' . $dir;
+        $abs = __DIR__ . '/../' . $dir;
         if (is_dir($abs)) {
             foreach (scandir($abs) as $file) {
                 // Skip the auto-generated last-used.json — it's not a named config
@@ -65,7 +65,7 @@ function Setup()
     // they survive across imports (CollectData saves them each run).
     $last_used_json = null;
     foreach (['data/configurations/last-used.json', 'app/configurations/last-used.json'] as $rel) {
-        $path = __DIR__ . '/../../' . $rel;
+        $path = __DIR__ . '/../' . $rel;
         if (file_exists($path)) {
             $last_used_json = json_decode(file_get_contents($path), true);
             break;
