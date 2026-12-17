@@ -117,7 +117,7 @@ if ($requestPath === '/api/config-file' && ($_SERVER['REQUEST_METHOD'] ?? 'GET')
 
 // GET /api/config/{path} (legacy — kept for compat, but now returns JSON on failure
 // so a client never sees the main-app HTML fall through).
-if (preg_match('~^/api/config/(.+)$~', $_SERVER['REQUEST_URI'] ?? '', $matches) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+if (preg_match('~^/api/config/(.+)$~', $requestPath, $matches) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     header('Content-Type: application/json');
     $relativePath = rawurldecode($matches[1]);
     $real = null;
@@ -150,7 +150,7 @@ if (preg_match('~^/api/config/(.+)$~', $_SERVER['REQUEST_URI'] ?? '', $matches) 
 }
 
 // POST /save-config
-if ($requestPath === '/save-config' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+if ($requestPath === '/save-config' && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'GET'])) {
     header('Content-Type: application/json');
     $configFilePath = $_POST['config_file_path'] ?? '';
     $configJson = $_POST['config_json'] ?? '';
