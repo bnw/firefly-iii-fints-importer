@@ -57,7 +57,7 @@ function RunImportWithJS()
         $persistence_b64 = is_string($persist) && $persist !== '' ? base64_encode($persist) : '';
         // Target: the loaded config file if there is one, otherwise the
         // auto "last-used" preset so the fresh string is never lost.
-        $active_config_path = $session->get('active_config_path', '');
+        $active_config_path = $session->get('active_config_path', $session->get('active_config_path_stash', ''));
         $target_rel = $active_config_path !== ''
             ? $active_config_path
             : 'data/configurations/last-used.json';

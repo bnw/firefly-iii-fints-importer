@@ -38,8 +38,12 @@ function CollectData()
         $loadedPath = $request->request->get('loaded_config_path', '');
         if ($loadedPath !== '') {
             $session->set('active_config_path', $loadedPath);
+            // Also stash it as a plain session flag that later invalidate()s
+            // can re-restore, because the step forms don't carry the key.
+            $session->set('active_config_path_stash', $loadedPath);
         } else {
             $session->remove('active_config_path');
+            $session->remove('active_config_path_stash');
         }
         try {
             $last_used = new \App\Configuration();

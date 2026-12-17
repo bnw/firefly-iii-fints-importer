@@ -10,7 +10,11 @@ function Choose2FADevice()
 {
     global $request, $session, $twig, $automate_without_js;
 
+    $activeConfigPath = $session->get('active_config_path_stash', $session->get('active_config_path', ''));
     $session->invalidate();
+    if ($activeConfigPath !== '') {
+        $session->set('active_config_path', $activeConfigPath);
+    }
     $session->set('bank_username', $request->request->get('bank_username'));
     // Hm, this most likely stores the password on disk somewhere. Could we at least scramble it a bit?
     $session->set('bank_password', $request->request->get('bank_password'));
