@@ -81,11 +81,11 @@ function RunImportWithJS()
             } else {
                 // Target file doesn't exist yet (e.g. last-used.json missing) —
                 // create a minimal one so the persistence string is still stored.
-                $dir = dirname($real);
-                if ($dir === false || !is_dir($dir)) {
+                $target_abs = __DIR__ . '/../' . $target_rel;
+                $dir = dirname($target_abs);
+                if (!is_dir($dir)) {
                     @mkdir($dir, 0755, true);
                 }
-                $target_abs = __DIR__ . '/../' . $target_rel;
                 $existing = is_file($target_abs) ? file_get_contents($target_abs) : '';
                 $cfg = json_decode($existing, true);
                 if (!is_array($cfg)) {
