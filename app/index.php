@@ -70,7 +70,8 @@ function resolve_config_path(string $relativePath, string $projectRoot): ?string
 }
 
 // GET /api/config-files
-if (($_SERVER['REQUEST_URI'] ?? '') === '/api/config-files' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+$requestPath = strtok($_SERVER['REQUEST_URI'] ?? '', '?');  // strip query string
+if ($requestPath === '/api/config-files' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     header('Content-Type: application/json');
     echo json_encode(['files' => list_config_files($projectRoot)]);
     exit;
@@ -81,7 +82,7 @@ if (($_SERVER['REQUEST_URI'] ?? '') === '/api/config-files' && ($_SERVER['REQUES
 // Using a query param avoids the %2F-encoded-slash routing headaches: Apache's
 // mod_rewrite + PHP REQUEST_URI disagree on how to handle /api/config/data%2F...%2Ffile.json,
 // which is what caused the "Unexpected token '<'" JSON parse error.
-if (($_SERVER['REQUEST_URI'] ?? '') === '/api/config-file' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+if ($requestPath === '/api/config-file' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     header('Content-Type: application/json');
     $name = basename(rawurldecode($_GET['name'] ?? ''));
     if ($name === '' || $name === '.' || $name === '..') {
@@ -149,7 +150,7 @@ if (preg_match('~^/api/config/(.+)$~', $_SERVER['REQUEST_URI'] ?? '', $matches) 
 }
 
 // POST /save-config
-if (($_SERVER['REQUEST_URI'] ?? '') === '/save-config' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+if ($requestPath === '/save-config' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     header('Content-Type: application/json');
     $configFilePath = $_POST['config_file_path'] ?? '';
     $configJson = $_POST['config_json'] ?? '';
@@ -182,7 +183,7 @@ if (($_SERVER['REQUEST_URI'] ?? '') === '/save-config' && ($_SERVER['REQUEST_MET
 }
 
 // GET /health
-if (($_SERVER['REQUEST_URI'] ?? '') === '/health') {
+if ($requestPath === '/health') {
     header('Content-Type: application/json');
     echo json_encode(['status' => 'ok', 'php' => PHP_VERSION]);
     exit;
