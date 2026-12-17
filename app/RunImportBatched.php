@@ -55,39 +55,62 @@ function RunImportWithJS()
         // pre-login bootstrap value, so prefer persistedFints.
         $persist = $session->get('persistedFints', '') ?: $session->get('fints_persistence', '');
         $persistence_b64 = is_string($persist) && $persist !== '' ? base64_encode($persist) : '';
+        // Target: the loaded config file if there is one, otherwise the
+        // auto "last-used" preset so the fresh string is never lost.
         $active_config_path = $session->get('active_config_path', '');
-        error_log('RunImportBatched: persistedFints len=' . (is_string($persist) ? strlen($persist) : 'null')
-                 . ', active_config_path=' . ($active_config_path ?: '(empty)')
-                 . ', persistence_b64 len=' . strlen($persistence_b64));
-        if ($persistence_b64 && $active_config_path) {
-            $real = realpath(__DIR__ . '/../' . $active_config_path);
-            if ($real and is_file($real)) {
+        $target_rel = $active_config_path !== ''
+            ? $active_config_path
+            : 'data/configurations/last-used.json';
+        $config_updated = false;
+        if ($persistence_b64 !== '') {
+            $real = realpath(__DIR__ . '/../' . $target_rel);
+            if ($real !== false && is_file($real)) {
                 $cfg = json_decode(file_get_contents($real), true);
                 if (is_array($cfg)) {
                     $cfg['bank_fints_persistence'] = $persistence_b64;
                     $json = json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . chr(10);
                     if (file_put_contents($real, $json) !== false) {
-                        error_log('Updated persistence in config: ' . $active_config_path);
+                        $config_updated = true;
+                        error_log('Updated persistence in config: ' . $target_rel);
                     } else {
                         error_log('FAILED to write persistence to ' . $real);
                     }
                 } else {
-                    error_log('Config file ' . $active_config_path . ' is not valid JSON');
+                    error_log('Config file ' . $target_rel . ' is not valid JSON');
                 }
             } else {
-                error_log('Config file not found: ' . $active_config_path . ' (realpath=' . var_export($real, true) . ')');
+                // Not an existing file (e.g. last-used.json missing yet) — write a minimal one.
+                $dir = dirname($real);
+                if ($dir === false || !is_dir($dir)) {
+                    @mkdir($dir, 0755, true);
+                }
+                $real2 = __DIR__ . '/../' . $target_rel;
+                $cfg = json_decode(file_get_contents($real2) ?: 'null', true);
+                if (!is_array($cfg)) {
+                    $cfg = ['bank_fints_persistence' => ''];
+                }
+                $cfg['bank_fints_persistence'] = $persistence_b64;
+                $json = json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . chr(10);
+                if (file_put_contents($real2, $json) !== false) {
+                    $config_updated = true;
+                    error_log('Wrote persistence to new/updated: ' . $target_rel);
+                } else {
+                    error_log('FAILED to write persistence to ' . $real2);
+                }
             }
-        } else {
-            error_log('Skipping persistence write: b64=' . ($persistence_b64 ? 'yes' : 'no') . ', path=' . ($active_config_path ? 'yes' : 'no'));
         }
+        error_log('RunImportBatched: persistedFints len=' . (is_string($persist) ? strlen($persist) : 'null')
+                 . ', target=' . $target_rel
+                 . ', persistence_b64 len=' . strlen($persistence_b64)
+                 . ', updated=' . ($config_updated ? 'yes' : 'no'));
         echo $twig->render(
             'done.twig',
             array(
                 'import_messages' => $import_messages,
                 'total_num_transactions' => count($transactions),
                 'fints_persistence' => $persistence_b64,
-                'config_updated' => ($persistence_b64 and $active_config_path),
-                'active_config_name' => basename($active_config_path),
+                'config_updated' => $config_updated,
+                'active_config_name' => basename($target_rel),
             )
         );
         $session->invalidate();
