@@ -55,14 +55,13 @@ function RunImportWithJS()
         // pre-login bootstrap value, so prefer persistedFints.
         $persist = $session->get('persistedFints', '') ?: $session->get('fints_persistence', '');
         $persistence_b64 = is_string($persist) && $persist !== '' ? base64_encode($persist) : '';
-        // Target: the loaded config file if there is one, otherwise the
-        // auto "last-used" preset so the fresh string is never lost.
+        // Target: the selected config file. If no config was selected (fresh
+        // form, no "Load"), there is nothing to write back to — skip instead
+        // of auto-creating a last-used.json fallback file.
         $active_config_path = $session->get('active_config_path', $session->get('active_config_path_stash', ''));
-        $target_rel = $active_config_path !== ''
-            ? $active_config_path
-            : 'data/configurations/last-used.json';
+        $target_rel = $active_config_path; // may be '' (no config selected)
         $config_updated = false;
-        if ($persistence_b64 !== '') {
+        if ($persistence_b64 !== '' && $target_rel !== '') {
             $real = realpath(__DIR__ . '/../' . $target_rel);
             if ($real !== false && is_file($real)) {
                 $cfg = json_decode(file_get_contents($real), true);
@@ -79,27 +78,10 @@ function RunImportWithJS()
                     error_log('Config file ' . $target_rel . ' is not valid JSON');
                 }
             } else {
-                // Target file doesn't exist yet (e.g. last-used.json missing) —
-                // create a minimal one so the persistence string is still stored.
-                $target_abs = __DIR__ . '/../' . $target_rel;
-                $dir = dirname($target_abs);
-                if (!is_dir($dir)) {
-                    @mkdir($dir, 0755, true);
-                }
-                $existing = is_file($target_abs) ? file_get_contents($target_abs) : '';
-                $cfg = json_decode($existing, true);
-                if (!is_array($cfg)) {
-                    $cfg = [];
-                }
-                $cfg['bank_fints_persistence'] = $persistence_b64;
-                $json = json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . chr(10);
-                if (file_put_contents($target_abs, $json) !== false) {
-                    $config_updated = true;
-                    error_log('Wrote persistence to new/updated: ' . $target_rel);
-                } else {
-                    error_log('FAILED to write persistence to ' . $target_abs);
-                }
+                error_log('Persistence write skipped: target ' . $target_rel . ' not found on disk');
             }
+        } else {
+            error_log('Persistence write skipped: no selected config file to update');
         }
         error_log('RunImportBatched: persistedFints len=' . (is_string($persist) ? strlen($persist) : 'null')
                  . ', target=' . $target_rel
@@ -113,7 +95,6 @@ function RunImportWithJS()
                 'fints_persistence' => $persistence_b64,
                 'config_updated' => $config_updated,
                 'config_name' => basename($target_rel),
-                'config_is_fallback' => ($target_rel === 'data/configurations/last-used.json'),
             )
         );
         $session->invalidate();

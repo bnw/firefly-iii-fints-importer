@@ -31,44 +31,15 @@ function CollectData()
             }
         }
 
-        // Persist these settings to disk so the next import pre-fills them
-        // (the session is cleared between runs, the JSON file is not).
-        // If the user loaded a saved config via the "Load" button, track it so
-        // the done-step can update its bank_fints_persistence automatically.
+        // Track the loaded config so the done-step can update its
+        // bank_fints_persistence automatically.
         $loadedPath = $request->request->get('loaded_config_path', '');
         if ($loadedPath !== '') {
             $session->set('active_config_path', $loadedPath);
-            // Also stash it as a plain session flag that later invalidate()s
-            // can re-restore, because the step forms don't carry the key.
             $session->set('active_config_path_stash', $loadedPath);
         } else {
             $session->remove('active_config_path');
             $session->remove('active_config_path_stash');
-        }
-        try {
-            $last_used = new \App\Configuration();
-            foreach ([
-                'bank_username', 'bank_password', 'bank_url', 'bank_code',
-                'bank_2fa', 'firefly_url', 'firefly_access_token',
-                'description_regex_match', 'description_regex_replace',
-                'bank_2fa_device',
-            ] as $key) {
-                $last_used->$key = $request->request->get($key, '');
-            }
-            $last_used->skip_transaction_review = $request->request->get('skip_transaction_review') === '1';
-            $last_used->force_mt940 = $request->request->get('force_mt940') === '1';
-            $last_used->bank_account_iban = null;
-            $last_used->firefly_account_id = null;
-            $last_used->choose_account_from = null;
-            $last_used->choose_account_to = null;
-            $savedPath = \App\ConfigurationFactory::save_last_used($last_used);
-            if ($savedPath) {
-                Logger::info("Persisted last-used settings to {$savedPath}");
-            } else {
-                Logger::error("Could not persist last-used configuration: no writable directory (data/ or app/configurations)");
-            }
-        } catch (\Throwable $e) {
-            Logger::error("Could not persist last-used configuration: " . $e->getMessage());
         }
 
         $fin_ts = FinTsFactory::create_from_session($session);
@@ -144,15 +115,6 @@ function CollectData()
     }
 
     populate_session_from_configuration($session, $configuration);
-
-    // Also persist the loaded config so it becomes the "last-used" preset for
-    // the next import, regardless of which path (file or new form) started it.
-    try {
-        \App\ConfigurationFactory::save_last_used($configuration);
-        Logger::info("Persisted last-used settings from config: " . basename($filename));
-    } catch (\Throwable $e) {
-        Logger::error("Could not persist last-used configuration: " . $e->getMessage());
-    }
 
     $fin_ts = FinTsFactory::create_from_session($session);
     $tan_mode = FinTsFactory::get_tan_mode($fin_ts, $session);
