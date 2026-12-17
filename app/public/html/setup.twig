@@ -8,13 +8,13 @@
             <div class="ico">⚙️</div>
             <div>
                 <h2>Start an import</h2>
-                <p>Your last settings are pre-filled below. Or pick a saved configuration.</p>
+                <p>Fill in your bank &amp; Firefly settings, save them as a named config, then run the import.</p>
             </div>
         </div>
         <div class="card-body">
             {% if last_used is not empty and (last_used.bank_url|default('') != '') %}
                 <div class="alert alert-ok">
-                    ✅ Your settings from the last import are pre-filled below. Just review and press “Save &amp; start import”.
+                    ✅ Your settings from the last import are pre-filled below. Review, then press <strong>💾 Save config</strong> to store it and <strong>▶ Run import</strong> to start.
                 </div>
             {% endif %}
 
