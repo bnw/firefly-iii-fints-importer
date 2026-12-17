@@ -149,7 +149,9 @@ if (preg_match('~^/api/config/(.+)$~', $requestPath, $matches) && ($_SERVER['REQ
     exit;
 }
 
-// POST /save-config
+// POST /save-config  (saves a named configuration JSON file)
+// The frontend POSTs config_file_path (e.g. "data/configurations/my-config.json")
+// and config_json (the JSON string). Writes to the host-mounted data/ dir.
 if ($requestPath === '/save-config' && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'GET'])) {
     header('Content-Type: application/json');
     $configFilePath = $_POST['config_file_path'] ?? '';
@@ -158,27 +160,35 @@ if ($requestPath === '/save-config' && in_array($_SERVER['REQUEST_METHOD'] ?? 'G
         echo json_encode(['success' => false, 'error' => 'Missing parameters']);
         exit;
     }
-    $real = resolve_config_path($configFilePath, $projectRoot);
-    if ($real === null) {
-        echo json_encode(['success' => false, 'error' => 'Access denied']);
+    // Sanitize: only allow writes under the two known config dirs (no traversal).
+    $name = basename(rawurldecode($configFilePath));
+    if ($name === '' || $name === '.' || $name === '..' || !str_ends_with($name, '.json')) {
+        echo json_encode(['success' => false, 'error' => 'Invalid config file name']);
         exit;
     }
     if (json_decode($configJson, true) === null) {
         echo json_encode(['success' => false, 'error' => 'Invalid JSON']);
         exit;
     }
-    $dir = dirname($real);
-    if (!is_dir($dir) && !mkdir($dir, 0755, true)) {
-        echo json_encode(['success' => false, 'error' => 'Could not create directory']);
+    // Write to data/configurations/ (the host-mounted, persistent dir)
+    $target = $projectRoot . 'data/configurations/' . $name;
+    $rootReal = realpath($projectRoot);
+    $targetReal = realpath(dirname($target));
+    if ($rootReal === false || $targetReal === false || strpos($targetReal, $rootReal) !== 0) {
+        echo json_encode(['success' => false, 'error' => 'Access denied']);
         exit;
     }
-    // Pretty-print before saving
+    if (!is_dir(dirname($target))) {
+        @mkdir(dirname($target), 0755, true);
+    }
     $normalized = json_encode(json_decode($configJson, true), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
-    if (file_put_contents($real, $normalized) === false) {
-        echo json_encode(['success' => false, 'error' => 'Failed to save file']);
+    if (file_put_contents($target, $normalized) === false) {
+        error_log('save-config: failed to write ' . $target);
+        echo json_encode(['success' => false, 'error' => 'Failed to save file (directory not writable?)']);
         exit;
     }
-    echo json_encode(['success' => true, 'path' => str_replace($projectRoot, '', $real)]);
+    error_log('save-config: wrote ' . $target);
+    echo json_encode(['success' => true, 'path' => 'data/configurations/' . $name]);
     exit;
 }
 

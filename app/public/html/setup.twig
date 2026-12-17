@@ -120,7 +120,17 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary btn-block mt-1">Save &amp; start import →</button>
+                <div class="field mt-1">
+                    <label>Save configuration as</label>
+                    <div class="row2">
+                        <input type="text" id="config-save-name" value="my-config" placeholder="e.g. ing-daily">
+                        <button type="button" class="btn btn-primary" id="save-config-btn">💾 Save config</button>
+                    </div>
+                    <div class="hint">Saves the form above to <code>data/configurations/&lt;name&gt;.json</code> (persists on the host). You can then load or run it later.</div>
+                    <div id="save-status" class="muted small"></div>
+                </div>
+
+                <button type="submit" class="btn btn-success btn-block mt-1">▶ Run import</button>
             </form>
         </div>
     </div>
@@ -147,6 +157,7 @@
     radios.forEach(r => r.addEventListener('change', refresh));
     refresh();
 
+    // ---- Load & edit: pre-fill the form from a saved config file ----
     if (loadBtn) {
         loadBtn.addEventListener('click', async function () {
             const p = selectedPath();
@@ -154,13 +165,10 @@
             loadBtn.disabled = true;
             loadBtn.innerHTML = '<span class="spin"></span> Loading…';
             try {
-                // Send the basename as a query param — avoids %2F encoded-slash routing issues.
                 const name = p.split('/').pop();
                 const res = await fetch('/api/config-file?name=' + encodeURIComponent(name));
                 const data = await res.json();
                 if (data.config) {
-                    // Pre-fill the new-configuration form with the loaded settings
-                    // (the form already binds to last_used, so we just set the fields).
                     const c = data.config;
                     document.querySelector('[name="bank_url"]').value = c.bank_url || '';
                     document.querySelector('[name="bank_code"]').value = c.bank_code || '';
@@ -174,6 +182,7 @@
                     document.querySelector('[name="description_regex_replace"]').value = c.description_regex_replace || '';
                     document.querySelector('[name="skip_transaction_review"]').checked = !!c.skip_transaction_review;
                     document.querySelector('[name="force_mt940"]').checked = !!c.force_mt940;
+                    document.getElementById('config-save-name').value = name.replace(/\.json$/, '');
                     document.querySelector('#new-config-form').scrollIntoView({behavior: 'smooth'});
                 } else {
                     alert('Could not load configuration: ' + (data.error || 'unknown error'));
@@ -183,6 +192,58 @@
             } finally {
                 loadBtn.disabled = false;
                 loadBtn.innerHTML = 'Load &amp; edit';
+            }
+        });
+    }
+
+    // ---- Save config: write the form values to a named JSON file ----
+    const saveBtn = document.getElementById('save-config-btn');
+    const saveStatus = document.getElementById('save-status');
+    if (saveBtn) {
+        saveBtn.addEventListener('click', async function () {
+            const nameEl = document.getElementById('config-save-name');
+            let name = (nameEl.value || '').trim().replace(/\/.+$/, '') || 'my-config';
+            const fname = name + '.json';
+            const g = (n) => document.querySelector('[name="' + n + '"]').value;
+            const c = (n) => document.querySelector('[name="' + n + '"]').checked;
+            const payload = {
+                bank_username: g('bank_username'),
+                bank_password: g('bank_password'),
+                bank_url: g('bank_url'),
+                bank_code: g('bank_code'),
+                bank_2fa: g('bank_2fa'),
+                bank_2fa_device: g('bank_2fa_device'),
+                firefly_url: g('firefly_url'),
+                firefly_access_token: g('firefly_access_token'),
+                skip_transaction_review: c('skip_transaction_review'),
+                force_mt940: c('force_mt940'),
+                description_regex_match: g('description_regex_match'),
+                description_regex_replace: g('description_regex_replace'),
+            };
+            const body = new URLSearchParams();
+            body.set('config_file_path', 'data/configurations/' + fname);
+            body.set('config_json', JSON.stringify(payload, null, 2));
+            saveBtn.disabled = true;
+            saveStatus.textContent = 'Saving ' + fname + '…';
+            try {
+                const res = await fetch('/save-config', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: body.toString(),
+                });
+                const data = await res.json();
+                if (data.success) {
+                    saveStatus.textContent = '✅ Saved ' + fname + ' to ' + data.path;
+                    saveStatus.classList.remove('alert-error');
+                } else {
+                    saveStatus.textContent = '❌ ' + (data.error || 'save failed');
+                    saveStatus.classList.add('alert-error');
+                }
+            } catch (e) {
+                saveStatus.textContent = '❌ ' + e;
+                saveStatus.classList.add('alert-error');
+            } finally {
+                saveBtn.disabled = false;
             }
         });
     }
