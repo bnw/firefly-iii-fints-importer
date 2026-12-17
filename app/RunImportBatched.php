@@ -79,23 +79,25 @@ function RunImportWithJS()
                     error_log('Config file ' . $target_rel . ' is not valid JSON');
                 }
             } else {
-                // Not an existing file (e.g. last-used.json missing yet) — write a minimal one.
+                // Target file doesn't exist yet (e.g. last-used.json missing) —
+                // create a minimal one so the persistence string is still stored.
                 $dir = dirname($real);
                 if ($dir === false || !is_dir($dir)) {
                     @mkdir($dir, 0755, true);
                 }
-                $real2 = __DIR__ . '/../' . $target_rel;
-                $cfg = json_decode(file_get_contents($real2) ?: 'null', true);
+                $target_abs = __DIR__ . '/../' . $target_rel;
+                $existing = is_file($target_abs) ? file_get_contents($target_abs) : '';
+                $cfg = json_decode($existing, true);
                 if (!is_array($cfg)) {
-                    $cfg = ['bank_fints_persistence' => ''];
+                    $cfg = [];
                 }
                 $cfg['bank_fints_persistence'] = $persistence_b64;
                 $json = json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . chr(10);
-                if (file_put_contents($real2, $json) !== false) {
+                if (file_put_contents($target_abs, $json) !== false) {
                     $config_updated = true;
                     error_log('Wrote persistence to new/updated: ' . $target_rel);
                 } else {
-                    error_log('FAILED to write persistence to ' . $real2);
+                    error_log('FAILED to write persistence to ' . $target_abs);
                 }
             }
         }

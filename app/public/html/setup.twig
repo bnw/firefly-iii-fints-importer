@@ -156,9 +156,13 @@
         for (const r of radios) if (r.checked) return r.value;
         return null;
     }
+    const loadedPathInput = document.getElementById('loaded-config-path');
     function refresh() {
         const p = selectedPath();
         loadBtn.disabled = !p;
+        // Keep the hidden field in sync with the selected radio so "Run import"
+        // always knows which config file was chosen (even without clicking Load).
+        if (loadedPathInput) loadedPathInput.value = p || '';
     }
     radios.forEach(r => r.addEventListener('change', refresh));
     refresh();
@@ -189,7 +193,7 @@
                     document.querySelector('[name="skip_transaction_review"]').checked = !!c.skip_transaction_review;
                     document.querySelector('[name="force_mt940"]').checked = !!c.force_mt940;
                     document.getElementById('config-save-name').value = name.replace(/\.json$/, '');
-                    document.getElementById('loaded-config-path').value = p;
+                    if (loadedPathInput) loadedPathInput.value = p;
                     document.querySelector('#new-config-form').scrollIntoView({behavior: 'smooth'});
                 } else {
                     alert('Could not load configuration: ' + (data.error || 'unknown error'));
