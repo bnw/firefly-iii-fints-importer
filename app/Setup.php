@@ -11,17 +11,18 @@ function Setup()
 
     if (isset($_GET['config'])) {
         $filename = basename($_GET['config']);
+        $path = __DIR__ . '/../../data/configurations/' . $filename;
         $requested_config_file = 'data/configurations/' . $filename;
-        if (!file_exists(__DIR__ . '/../../data/configurations/' . $filename)) {
+        if (!file_exists($path)) {
             echo $twig->render(
                 'error.twig',
                 array(
                     'error_header' => 'Could not find the configuration',
-                    'error_message' => "The configuration '{$filename}' could not be found in 'data/configurations/'.",
+                    'error_message' => "The configuration '{$filename}' could not be found.",
                     'step_group' => 0
                 )
             );
-            return;
+            return Step::DONE;
         }
 
         if ($automate_without_js) {
@@ -30,7 +31,7 @@ function Setup()
         }
 
         // Load the requested config into the form (edit + run from here)
-        $config = json_decode(file_get_contents(__DIR__ . '/../../data/configurations/' . $filename), true);
+        $config = json_decode(file_get_contents($path), true);
         echo $twig->render(
             'collecting-data.twig',
             array(
