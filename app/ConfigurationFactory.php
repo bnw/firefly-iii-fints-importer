@@ -93,7 +93,11 @@ class ConfigurationFactory
         ];
         $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
 
-        // Try data/configurations first (the compose-mounted volume), then app/.
+        // Write to data/configurations (the host bind-mount, persists on host) AND
+        // app/configurations (image dir, always www-data-writable inside the
+        // container). Writing to both guarantees at least one succeeds: even if the
+        // host mount is root-owned and unwritable, app/configurations works.
+        $written_to = [];
         foreach (['data/configurations', 'app/configurations'] as $rel) {
             $dir = __DIR__ . '/../../' . $rel;
             if (!is_dir($dir)) {
@@ -102,10 +106,11 @@ class ConfigurationFactory
             if (is_dir($dir) && is_writable($dir)) {
                 $path = $dir . '/last-used.json';
                 if (@file_put_contents($path, $json) !== false) {
-                    return $path;
+                    $written_to[] = $path;
                 }
             }
         }
-        return null;
+        error_log('last-used.json written to: ' . implode(', ', $written_to ?: ['NONE - all unwritable']));
+        return $written_to[0] ?? null;
     }
 }
