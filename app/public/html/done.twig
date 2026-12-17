@@ -36,9 +36,16 @@
             {% endif %}
 
             {% if config_updated|default(false) %}
-                <div class="alert alert-ok">
-                    &check; Saved your login state to <code>{{ active_config_name }}</code> — future imports will start faster.
-                </div>
+                {% if config_is_fallback|default(false) %}
+                    <div class="alert alert-ok">
+                        &check; Saved your login state to <code>{{ config_name|default('last-used.json') }}</code>.
+                        Select one of your saved configs on the setup page and the login state will be stored there instead.
+                    </div>
+                {% else %}
+                    <div class="alert alert-ok">
+                        &check; Saved your login state to <code>{{ config_name }}</code> — future imports will start faster.
+                    </div>
+                {% endif %}
             {% endif %}
 
             <div class="row2 mt-2">
