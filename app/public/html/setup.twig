@@ -76,8 +76,8 @@
                         <select name="bank_2fa">
                             <option value="900" selected>TAN-App (PSD2, mode 900)</option>
                             <option value="944">PIN/TAN (HBCI, mode 944)</option>
-                            <option value="NoPsd2TanMode" {% if last_used.bank_2fa == 'NoPsd2TanMode' %}selected{% endif %}>Classic HBCI TAN (no PSD2)</option>
-                            <option value="25" {% if last_used.bank_2fa == '25' %}selected{% endif %}>SMS-TAN</option>
+                            <option value="NoPsd2TanMode">Classic HBCI TAN (no PSD2)</option>
+                            <option value="25">SMS-TAN</option>
                         </select>
                         <div class="hint">Pick the TAN mode your bank offers; the exact numeric id can vary — see your bank's HBCI/FinTS docs.</div>
                     </div>
@@ -114,7 +114,7 @@
                 <div class="row2">
                     <div class="field">
                         <label>Regex match (optional)</label>
-                        <input type="text" name="description_regex_match" value="{{ last_used.description_regex_match|default('') }}" class="text-mono small" placeholder="e.g. /\/^(Übertrag.*|Lastschrift.*)(.*)$/mi/">
+                        <input type="text" name="description_regex_match" class="text-mono small" placeholder="optional — regex to reformat transaction descriptions">
                     </div>
                     <div class="field">
                         <label>Regex replace (optional)</label>
