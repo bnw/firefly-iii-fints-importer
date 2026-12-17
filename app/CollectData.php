@@ -33,6 +33,8 @@ function CollectData()
 
         // Persist these settings to disk so the next import pre-fills them
         // (the session is cleared between runs, the JSON file is not).
+        // No active config file on this path — the user typed fresh values.
+        $session->remove('active_config_path');
         try {
             $last_used = new \App\Configuration();
             foreach ([
