@@ -18,6 +18,11 @@ services:
         restart: unless-stopped
         ports:
             - "8080:80"
+        # Use public DNS resolvers — Docker's internal 127.0.0.11 resolver
+        # can fail for some domains (e.g. fints.ing.de on certain hosts).
+        dns:
+            - 8.8.8.8
+            - 1.1.1.1
         volumes:
             # Your FinTS/Firefly configurations (JSON files) — persistent.
             - ./data/configurations:/opt/fints/firefly-iii-fints-importer/data/configurations
