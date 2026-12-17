@@ -48,12 +48,32 @@ function RunImportWithJS()
     $num_transactions_processed  = $session->get('num_transactions_processed');
     $import_messages             = unserialize($session->get('import_messages'));
     if ($num_transactions_processed >= count($transactions)) {
+        // Auto-update the active config file with the latest FinTS persistence
+        // string so the next import starts faster (no re-login handshake).
+        $persist = $session->get('fints_persistence', '');
+        $persistence_b64 = $persist ? base64_encode($persist) : '';
+        $active_config_path = $session->get('active_config_path', '');
+        if ($persistence_b64 && $active_config_path) {
+            $real = realpath(__DIR__ . '/../' . $active_config_path);
+            if ($real and is_file($real)) {
+                $cfg = json_decode(file_get_contents($real), true);
+                if (is_array($cfg)) {
+                    $cfg['bank_fints_persistence'] = $persistence_b64;
+                    $json = json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . chr(10);
+                    if (file_put_contents($real, $json) !== false) {
+                        error_log('Updated persistence in config: ' . $active_config_path);
+                    }
+                }
+            }
+        }
         echo $twig->render(
             'done.twig',
             array(
                 'import_messages' => $import_messages,
                 'total_num_transactions' => count($transactions),
-                'fints_persistence' => base64_encode($session->get('persistedFints'))
+                'fints_persistence' => $persistence_b64,
+                'config_updated' => ($persistence_b64 and $active_config_path),
+                'active_config_name' => basename($active_config_path),
             )
         );
         $session->invalidate();

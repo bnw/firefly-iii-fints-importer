@@ -39,11 +39,18 @@
                 <hr class="divider">
                 <div class="field" style="margin-bottom:0">
                     <label>FinTS persistence string</label>
-                    <div class="row2">
-                        <input type="text" class="text-mono small" id="persistenceString" value="{{ fints_persistence }}" readonly>
-                        <button type="button" class="btn btn-sm" id="copy-persistence">Copy</button>
-                    </div>
-                    <div class="hint">Add this value as <code>bank_fints_persistence</code> to your configuration to speed up future logins.</div>
+                    {% if config_updated|default(false) %}
+                        <div class="alert alert-ok">
+                            &check; Automatically updated <code>{{ active_config_name }}</code> with the latest persistence string.
+                            Future imports will start faster.
+                        </div>
+                    {% else %}
+                        <div class="row2">
+                            <input type="text" class="text-mono small" id="persistenceString" value="{{ fints_persistence }}" readonly>
+                            <button type="button" class="btn btn-sm" id="copy-persistence">Copy</button>
+                        </div>
+                        <div class="hint">Add this value as <code>bank_fints_persistence</code> to your configuration to speed up future logins.</div>
+                    {% endif %}
                 </div>
             {% endif %}
 

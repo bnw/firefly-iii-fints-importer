@@ -127,6 +127,10 @@ function CollectData()
 
     populate_session_from_configuration($session, $configuration);
 
+    // Remember which config file started this run so the done-step can update
+    // its bank_fints_persistence automatically.
+    $session->set('active_config_path', $filename);
+
     // Also persist the loaded config so it becomes the "last-used" preset for
     // the next import, regardless of which path (file or new form) started it.
     try {
