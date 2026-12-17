@@ -12,12 +12,6 @@
             </div>
         </div>
         <div class="card-body">
-            {% if last_used is not empty and (last_used.bank_url|default('') != '') %}
-                <div class="alert alert-ok">
-                    ✅ Your settings from the last import are pre-filled below. Review, then press <strong>💾 Save config</strong> to store it and <strong>▶ Run import</strong> to start.
-                </div>
-            {% endif %}
-
             {% if files|length > 0 %}
                 <div class="field">
                     <label>Saved configurations</label>
@@ -62,26 +56,26 @@
                 <div class="field">
                     <label>Bank</label>
                     <div class="row2">
-                        <input type="text" name="bank_url" value="{{ last_used.bank_url|default('') }}" placeholder="https://hbci.bank.de/cgi-bin/hbciservlet" required>
-                        <input type="text" name="bank_code" value="{{ last_used.bank_code|default('') }}" placeholder="51091500" required pattern="[0-9]+">
+                        <input type="text" name="bank_url" placeholder="https://hbci.bank.de/cgi-bin/hbciservlet" required>
+                        <input type="text" name="bank_code" placeholder="51091500" required pattern="[0-9]+">
                     </div>
                 </div>
                 <div class="row2">
                     <div class="field">
                         <label>Username</label>
-                        <input type="text" name="bank_username" value="{{ last_used.bank_username|default('') }}" autocomplete="username" required>
+                        <input type="text" name="bank_username" autocomplete="username" required>
                     </div>
                     <div class="field">
                         <label>Password</label>
-                        <input type="password" name="bank_password" value="{{ last_used.bank_password|default('') }}" autocomplete="current-password" required>
+                        <input type="password" name="bank_password" autocomplete="current-password" required>
                     </div>
                 </div>
                 <div class="row2">
                     <div class="field">
                         <label>2FA / TAN mode</label>
                         <select name="bank_2fa">
-                            <option value="900" {% if last_used.bank_2fa|default('900') == '900' %}selected{% endif %}>TAN-App (PSD2, mode 900)</option>
-                            <option value="944" {% if last_used.bank_2fa == '944' %}selected{% endif %}>PIN/TAN (HBCI, mode 944)</option>
+                            <option value="900" selected>TAN-App (PSD2, mode 900)</option>
+                            <option value="944">PIN/TAN (HBCI, mode 944)</option>
                             <option value="NoPsd2TanMode" {% if last_used.bank_2fa == 'NoPsd2TanMode' %}selected{% endif %}>Classic HBCI TAN (no PSD2)</option>
                             <option value="25" {% if last_used.bank_2fa == '25' %}selected{% endif %}>SMS-TAN</option>
                         </select>
@@ -89,30 +83,30 @@
                     </div>
                     <div class="field">
                         <label>Firefly III URL</label>
-                        <input type="url" name="firefly_url" value="{{ last_used.firefly_url|default('') }}" placeholder="http://firefly:8080" required>
+                        <input type="url" name="firefly_url" placeholder="http://firefly:8080" required>
                     </div>
                 </div>
                 <div class="row2">
                     <div class="field">
                         <label>Firefly access token</label>
-                        <input type="text" name="firefly_access_token" value="{{ last_used.firefly_access_token|default('') }}" required>
+                        <input type="text" name="firefly_access_token" required>
                     </div>
                     <div class="field">
                         <label>TAN device</label>
-                        <input type="text" name="bank_2fa_device" value="{{ last_used.bank_2fa_device|default('') }}" placeholder="optional — chosen next if needed">
+                        <input type="text" name="bank_2fa_device" placeholder="optional — chosen next if needed">
                     </div>
                 </div>
 
                 <div class="row2">
                     <div class="field">
                         <label class="opt" style="margin-bottom:0">
-                            <input type="checkbox" name="skip_transaction_review" value="1" {% if last_used.skip_transaction_review|default(false) %}checked{% endif %}>
+                            <input type="checkbox" name="skip_transaction_review" value="1">
                             <div class="t">Skip transaction review <span class="muted small">(import straight through)</span></div>
                         </label>
                     </div>
                     <div class="field">
                         <label class="opt" style="margin-bottom:0">
-                            <input type="checkbox" name="force_mt940" value="1" {% if last_used.force_mt940|default(false) %}checked{% endif %}>
+                            <input type="checkbox" name="force_mt940" value="1">
                             <div class="t">Force MT940 format <span class="muted small">(banks without CAMT XML)</span></div>
                         </label>
                     </div>
@@ -124,7 +118,7 @@
                     </div>
                     <div class="field">
                         <label>Regex replace (optional)</label>
-                        <input type="text" name="description_regex_replace" value="{{ last_used.description_regex_replace|default('') }}" class="text-mono small" placeholder="e.g. $2 [$1]">
+                        <input type="text" name="description_regex_replace" class="text-mono small" placeholder="e.g. $2 [$1]">
                     </div>
                 </div>
 

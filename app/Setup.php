@@ -63,7 +63,6 @@ function Setup()
         'setup.twig',
         array(
             'files' => $files,
-            'last_used' => new \stdClass(),
             'step_group' => 0
         )
     );
