@@ -76,11 +76,64 @@ if (($_SERVER['REQUEST_URI'] ?? '') === '/api/config-files' && ($_SERVER['REQUES
     exit;
 }
 
-// GET /api/config/{path}
+// GET /api/config-file?name=example.json
+// The frontend sends the config *filename* as a query param (not a URL path segment).
+// Using a query param avoids the %2F-encoded-slash routing headaches: Apache's
+// mod_rewrite + PHP REQUEST_URI disagree on how to handle /api/config/data%2F...%2Ffile.json,
+// which is what caused the "Unexpected token '<'" JSON parse error.
+if (($_SERVER['REQUEST_URI'] ?? '') === '/api/config-file' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    header('Content-Type: application/json');
+    $name = basename(rawurldecode($_GET['name'] ?? ''));
+    if ($name === '' || $name === '.' || $name === '..') {
+        http_response_code(400);
+        echo json_encode(['error' => 'Missing name parameter']);
+        exit;
+    }
+    // Search both config dirs for the basename
+    $rootReal = realpath($projectRoot);
+    $found = null;
+    foreach (['data/configurations', 'app/configurations'] as $dir) {
+        $real = realpath($projectRoot . $dir . '/' . $name);
+        if ($real && strpos($real, $rootReal) === 0 && is_file($real)) {
+            $found = $real;
+            break;
+        }
+    }
+    if ($found === null) {
+        http_response_code(404);
+        echo json_encode(['error' => 'File not found: ' . $name]);
+        exit;
+    }
+    $config = json_decode(file_get_contents($found), true);
+    if ($config === null) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Invalid JSON']);
+        exit;
+    }
+    echo json_encode(['config' => $config, 'path' => str_replace($projectRoot, '', $found)]);
+    exit;
+}
+
+// GET /api/config/{path} (legacy — kept for compat, but now returns JSON on failure
+// so a client never sees the main-app HTML fall through).
 if (preg_match('~^/api/config/(.+)$~', $_SERVER['REQUEST_URI'] ?? '', $matches) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     header('Content-Type: application/json');
-    $real = resolve_config_path($matches[1], $projectRoot);
-    if ($real === null || !is_file($real)) {
+    $relativePath = rawurldecode($matches[1]);
+    $real = null;
+    // Try as a relative path first
+    $candidate = resolve_config_path($matches[1], $projectRoot);
+    if ($candidate !== null && is_file($candidate)) {
+        $real = $candidate;
+    } else {
+        // Fall back: treat as basename and search config dirs
+        $name = basename($relativePath);
+        $rootReal = realpath($projectRoot);
+        foreach (['data/configurations', 'app/configurations'] as $dir) {
+            $rp = realpath($projectRoot . $dir . '/' . $name);
+            if ($rp && strpos($rp, $rootReal) === 0 && is_file($rp)) { $real = $rp; break; }
+        }
+    }
+    if ($real === null) {
         http_response_code(404);
         echo json_encode(['error' => 'File not found']);
         exit;

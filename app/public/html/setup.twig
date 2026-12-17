@@ -154,10 +154,30 @@
             loadBtn.disabled = true;
             loadBtn.innerHTML = '<span class="spin"></span> Loading…';
             try {
-                const res = await fetch('/api/config/' + encodeURIComponent(p));
+                // Send the basename as a query param — avoids %2F encoded-slash routing issues.
+                const name = p.split('/').pop();
+                const res = await fetch('/api/config-file?name=' + encodeURIComponent(name));
                 const data = await res.json();
-                if (data.config) openEditor(data.config, p);
-                else alert('Could not load configuration: ' + (data.error || 'unknown error'));
+                if (data.config) {
+                    // Pre-fill the new-configuration form with the loaded settings
+                    // (the form already binds to last_used, so we just set the fields).
+                    const c = data.config;
+                    document.querySelector('[name="bank_url"]').value = c.bank_url || '';
+                    document.querySelector('[name="bank_code"]').value = c.bank_code || '';
+                    document.querySelector('[name="bank_username"]').value = c.bank_username || '';
+                    document.querySelector('[name="bank_password"]').value = c.bank_password || '';
+                    document.querySelector('[name="bank_2fa"]').value = c.bank_2fa || '';
+                    document.querySelector('[name="firefly_url"]').value = c.firefly_url || '';
+                    document.querySelector('[name="firefly_access_token"]').value = c.firefly_access_token || '';
+                    document.querySelector('[name="bank_2fa_device"]').value = c.bank_2fa_device || '';
+                    document.querySelector('[name="description_regex_match"]').value = c.description_regex_match || '';
+                    document.querySelector('[name="description_regex_replace"]').value = c.description_regex_replace || '';
+                    document.querySelector('[name="skip_transaction_review"]').checked = !!c.skip_transaction_review;
+                    document.querySelector('[name="force_mt940"]').checked = !!c.force_mt940;
+                    document.querySelector('#new-config-form').scrollIntoView({behavior: 'smooth'});
+                } else {
+                    alert('Could not load configuration: ' + (data.error || 'unknown error'));
+                }
             } catch (e) {
                 alert('Could not load configuration: ' + e);
             } finally {
